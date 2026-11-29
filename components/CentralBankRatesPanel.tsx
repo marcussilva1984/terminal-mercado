@@ -1,5 +1,13 @@
 import { Panel } from "@/components/Panel";
-import { fetchFedRate, fetchECBRate, fetchBOERate, fetchBCBRate } from "@/lib/sources/centralBankRates";
+import {
+  fetchFedRate,
+  fetchFedFutures,
+  fetchEFFR,
+  calcFedMeetingProb,
+  fetchECBRate,
+  fetchBOERate,
+  fetchBCBRate,
+} from "@/lib/sources/centralBankRates";
 import { getAllPolicyRates } from "@/lib/db/policyRatesRepo";
 import { hasDatabase } from "@/lib/db/client";
 import { NEXT_MEETINGS } from "@/lib/sources/centralBankMeetings";
@@ -17,38 +25,67 @@ const CURRENCY_META: Record<string, { name: string; flag: string; bank: string; 
 
 function getUpcomingDates(currency: string, count = 8): string[] {
   const dates = NEXT_MEETINGS[currency] ?? [];
-  const today = Date.now() - 86400000; // inclui o próprio dia
-  return dates
-    .filter((d) => new Date(d + "T12:00:00Z").getTime() >= today)
-    .slice(0, count);
+  const cutoff = Date.now() - 86400000;
+  return dates.filter((d) => new Date(d + "T12:00:00Z").getTime() >= cutoff).slice(0, count);
 }
 
 function fmtChipDate(iso: string): string {
   const d = new Date(iso + "T12:00:00Z");
-  const day = d.getUTCDate();
   const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  const month = months[d.getUTCMonth()];
-  const year = String(d.getUTCFullYear()).slice(2);
-  return `${day} ${month}${year}`;
+  return `${d.getUTCDate()} ${months[d.getUTCMonth()]}${String(d.getUTCFullYear()).slice(2)}`;
 }
 
-function isNextMeeting(iso: string, all: string[]): boolean {
-  const upcoming = all.filter((d) => new Date(d + "T12:00:00Z").getTime() >= Date.now() - 86400000);
-  return upcoming[0] === iso;
+function daysInUTCMonth(iso: string): number {
+  const d = new Date(iso + "T12:00:00Z");
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+}
+
+function meetingDayOfMonth(iso: string): number {
+  return new Date(iso + "T12:00:00Z").getUTCDate();
+}
+
+// Verifica se a data ISO é o mês atual (UTC)
+function isSameMonthAsNow(iso: string): boolean {
+  const d = new Date(iso + "T12:00:00Z");
+  const now = new Date();
+  return d.getUTCFullYear() === now.getUTCFullYear() && d.getUTCMonth() === now.getUTCMonth();
 }
 
 export async function CentralBankRatesPanel({ now }: { now: string }) {
-  const [fed, ecb, boe, bcb] = await Promise.allSettled([
+  const [fed, ecb, boe, bcb, fedFutures, effr] = await Promise.allSettled([
     fetchFedRate(),
     fetchECBRate(),
     fetchBOERate(),
     fetchBCBRate(),
+    fetchFedFutures(),
+    fetchEFFR(),
   ]);
 
-  const liveMap: Record<string, { rate: number; impliedRate?: number }> = {};
+  const liveMap: Record<string, number | null> = {};
   for (const r of [fed, ecb, boe, bcb]) {
     if (r.status === "fulfilled" && r.value.rate != null) {
-      liveMap[r.value.currency] = { rate: r.value.rate };
+      liveMap[r.value.currency] = r.value.rate;
+    }
+  }
+
+  const futuresData = fedFutures.status === "fulfilled" ? fedFutures.value : null;
+  const effrRate = effr.status === "fulfilled" ? effr.value : null;
+
+  // Calcula probabilidade Fed para a próxima reunião no mês atual (ZQ=F = contrato do mês corrente)
+  let fedProb: { ease: number; hold: number; hike: number } | null = null;
+  let fedProbMeetingIso: string | null = null;
+  if (futuresData && effrRate != null) {
+    const upcoming = getUpcomingDates("USD");
+    // A reunião do mês atual (ZQ=F representa o mês de entrega corrente)
+    const thisMeeting = upcoming.find((iso) => isSameMonthAsNow(iso)) ?? upcoming[0] ?? null;
+    if (thisMeeting) {
+      fedProbMeetingIso = thisMeeting;
+      fedProb = calcFedMeetingProb(
+        futuresData.futuresPrice,
+        effrRate,
+        meetingDayOfMonth(thisMeeting),
+        daysInUTCMonth(thisMeeting)
+      );
     }
   }
 
@@ -60,29 +97,13 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
     } catch { /* sem banco */ }
   }
 
-  // Para o Fed: taxa implícita ZQ=F vs taxa atual armazenada = viés de mercado
-  const fedLive = liveMap["USD"]?.rate ?? null;
-  const fedStored = dbMap["USD"] ?? null;
-  const fedDiff = fedLive != null && fedStored != null ? fedLive - fedStored : null;
-  let fedBias: { label: string; color: string } | null = null;
-  if (fedDiff != null) {
-    if (fedDiff > 0.12) fedBias = { label: "Alta ↑", color: "text-up" };
-    else if (fedDiff < -0.12) fedBias = { label: "Corte ↓", color: "text-down" };
-    else fedBias = { label: "Neutro →", color: "text-text-muted" };
-  }
-
   const rows = Object.entries(CURRENCY_META).map(([currency, meta]) => {
-    const liveRate = liveMap[currency]?.rate ?? null;
-    const dbRate = dbMap[currency] ?? null;
-    const rate = liveRate ?? dbRate;
-    const isLive = liveRate != null;
-    return { currency, ...meta, rate, isLive };
+    const rate = liveMap[currency] ?? dbMap[currency] ?? null;
+    return { currency, ...meta, rate, isLive: liveMap[currency] != null };
   });
 
   rows.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1));
-
   const maxRate = rows.reduce((m, r) => Math.max(m, r.rate ?? 0), 1);
-
   const withRate = rows.filter((r) => r.rate != null);
   const topLong = withRate[0];
   const topShort = withRate[withRate.length - 1];
@@ -96,7 +117,7 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
 
           return (
             <div key={row.currency} className="py-2.5 first:pt-0 last:pb-0">
-              {/* Linha principal: flag + rate + barra */}
+              {/* Linha principal */}
               <div className="flex items-center gap-3">
                 <div className="w-28 shrink-0 flex items-center gap-1.5">
                   <span className="text-base">{row.flag}</span>
@@ -120,25 +141,42 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
                   ) : (
                     <span className="text-xs text-text-muted w-14 text-right">N/A</span>
                   )}
-
-                  {/* Viés do Fed via ZQ=F */}
-                  {row.currency === "USD" && fedBias && (
-                    <span className={`text-[10px] font-medium ${fedBias.color} w-16`}>
-                      {fedBias.label}
-                    </span>
-                  )}
-
                   <span className={`text-[10px] ${row.isLive ? "text-up" : "text-text-muted"} w-14 text-right`}>
                     {row.isLive ? "● ao vivo" : "● manual"}
                   </span>
                 </div>
               </div>
 
-              {/* Chips de datas das reuniões */}
+              {/* Chips de datas + probabilidades */}
               {upcoming.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1 pl-[calc(1.75rem+0.375rem)]">
-                  {upcoming.map((iso) => {
-                    const isNext = isNextMeeting(iso, NEXT_MEETINGS[row.currency] ?? []);
+                  {upcoming.map((iso, i) => {
+                    const isNext = i === 0;
+                    const isFedProbMeeting = row.currency === "USD" && iso === fedProbMeetingIso && fedProb != null;
+
+                    if (isFedProbMeeting && fedProb) {
+                      // Chip especial com probabilidades do Fed
+                      const dominant = fedProb.hike >= 50 ? { label: "Alta", pct: fedProb.hike, cls: "text-up" }
+                        : fedProb.ease >= 50 ? { label: "Corte", pct: fedProb.ease, cls: "text-down" }
+                        : { label: "Neutro", pct: fedProb.hold, cls: "text-text-muted" };
+
+                      return (
+                        <span
+                          key={iso}
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium bg-gold/20 text-gold-bright border border-gold/30"
+                        >
+                          <span>{fmtChipDate(iso)}</span>
+                          <span className="text-border">·</span>
+                          <span className={dominant.cls}>{dominant.label} {dominant.pct}%</span>
+                          {fedProb.hike > 0 && fedProb.hike < 100 && (
+                            <span className="text-text-muted">
+                              · H {fedProb.hold}% · C {fedProb.ease}%
+                            </span>
+                          )}
+                        </span>
+                      );
+                    }
+
                     return (
                       <span
                         key={iso}
@@ -164,23 +202,18 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
         <div className="mt-3 rounded-md border border-border bg-bg px-3 py-2">
           <p className="text-xs text-text-muted">
             <span className="font-semibold text-gold-bright">Carry positivo:</span>{" "}
-            comprar <span className="font-medium text-text">{topLong.currency}</span>{" "}
-            ({topLong.rate?.toFixed(2)}%) × vender{" "}
-            <span className="font-medium text-text">{topShort.currency}</span>{" "}
-            ({topShort.rate?.toFixed(2)}%) →{" "}
-            <span className="font-semibold text-up">
-              {((topLong.rate ?? 0) - (topShort.rate ?? 0)).toFixed(2)} pp
-            </span>
+            comprar <span className="font-medium text-text">{topLong.currency}</span> ({topLong.rate?.toFixed(2)}%)
+            {" × "}vender <span className="font-medium text-text">{topShort.currency}</span> ({topShort.rate?.toFixed(2)}%)
+            {" → "}<span className="font-semibold text-up">{((topLong.rate ?? 0) - (topShort.rate ?? 0)).toFixed(2)} pp</span>
           </p>
         </div>
       )}
 
-      {fedLive != null && fedStored != null && (
-        <p className="mt-2 text-[10px] text-text-muted">
-          Fed: ZQ=F implícita {fedLive.toFixed(2)}% vs atual {fedStored.toFixed(2)}% (diff {fedDiff! > 0 ? "+" : ""}{fedDiff!.toFixed(2)} pp).
-          CME FedWatch não disponível grátis — viés calculado pelo diferencial. Datas de reuniões: estimativas baseadas no calendário oficial; verifique em federalreserve.gov, ecb.europa.eu, bankofengland.co.uk e bcb.gov.br.
-        </p>
-      )}
+      <p className="mt-2 text-[10px] text-text-muted leading-relaxed">
+        Fed: EFFR via NY Fed (taxa real) + ZQ=F (futuro front-month) → probabilidade calculada pela fórmula FedWatch padrão.
+        ECB: BCE Data Portal. BOE: CSV oficial. BCB: SGS série 432. RBA/BOJ/SNB/RBNZ: manual.
+        Datas de reuniões: estimativas baseadas no calendário oficial — verifique em federalreserve.gov.
+      </p>
     </Panel>
   );
 }
