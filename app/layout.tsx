@@ -5,6 +5,8 @@ import { TickerTape } from "@/components/TickerTape";
 import { TabNav } from "@/components/TabNav";
 import { CommandPalette } from "@/components/CommandPalette";
 import { getRealTickerQuotes } from "@/lib/tickerService";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -38,6 +40,8 @@ export default async function RootLayout({
         <TabNav />
         <CommandPalette />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
