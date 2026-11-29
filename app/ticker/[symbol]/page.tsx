@@ -100,12 +100,12 @@ export default async function TickerDetailPage({
             {symbol} <span className="text-sm font-normal text-text-muted">{data.shortName}</span>
           </h1>
         </div>
-        {data.price !== null && (
+        {data.price != null && (
           <div className="text-right">
             <div className="text-2xl font-semibold text-text">
               {currency === "BRL" ? "R$" : "US$"} {formatNumber(data.price)}
             </div>
-            {data.changePct !== null && (
+            {data.changePct != null && (
               <div className={`text-sm font-medium ${changeColorClass(data.changePct)}`}>{formatPct(data.changePct)}</div>
             )}
           </div>
@@ -133,20 +133,20 @@ export default async function TickerDetailPage({
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Valuation</h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
-                    ["P/L", data.trailingPE !== null ? formatNumber(data.trailingPE) : "—"],
-                    ["P/L Futuro", data.forwardPE !== null ? formatNumber(data.forwardPE) : "—"],
-                    ["P/VP", data.priceToBook !== null ? formatNumber(data.priceToBook) : "—"],
-                    ["EV/EBITDA", data.evToEbitda !== null ? formatNumber(data.evToEbitda) : "—"],
-                    ["EV/Receita", data.evToRevenue !== null ? formatNumber(data.evToRevenue) : "—"],
-                    ["LPA (EPS)", data.trailingEps !== null ? formatNumber(data.trailingEps) : "—"],
-                    ["VPA", data.bookValuePerShare !== null ? formatNumber(data.bookValuePerShare) : "—"],
-                    ["Div. Yield", data.dividendYield !== null ? `${formatNumber(data.dividendYield)}%` : "—"],
-                    ["Beta", data.beta !== null ? formatNumber(data.beta) : "—"],
-                    ["Market Cap", data.marketCap !== null ? formatCompact(data.marketCap, currency === "BRL" ? "R$" : "US$") : "—"],
-                    ["EV", data.enterpriseValue !== null ? formatCompact(data.enterpriseValue, currency === "BRL" ? "R$" : "US$") : "—"],
+                    ["P/L", data.trailingPE != null ? formatNumber(data.trailingPE) : "—"],
+                    ["P/L Futuro", data.forwardPE != null ? formatNumber(data.forwardPE) : "—"],
+                    ["P/VP", data.priceToBook != null ? formatNumber(data.priceToBook) : "—"],
+                    ["EV/EBITDA", data.evToEbitda != null ? formatNumber(data.evToEbitda) : "—"],
+                    ["EV/Receita", data.evToRevenue != null ? formatNumber(data.evToRevenue) : "—"],
+                    ["LPA (EPS)", data.trailingEps != null ? formatNumber(data.trailingEps) : "—"],
+                    ["VPA", data.bookValuePerShare != null ? formatNumber(data.bookValuePerShare) : "—"],
+                    ["Div. Yield", data.dividendYield != null ? `${formatNumber(data.dividendYield)}%` : "—"],
+                    ["Beta", data.beta != null ? formatNumber(data.beta) : "—"],
+                    ["Market Cap", data.marketCap != null ? formatCompact(data.marketCap, currency === "BRL" ? "R$" : "US$") : "—"],
+                    ["EV", data.enterpriseValue != null ? formatCompact(data.enterpriseValue, currency === "BRL" ? "R$" : "US$") : "—"],
                     ["Mín. 52 sem.", data.fiftyTwoWeekLow ? formatNumber(data.fiftyTwoWeekLow) : "—"],
-                    ["Máx. 52 sem.", data.fiftyTwoWeekHigh !== null ? formatNumber(data.fiftyTwoWeekHigh) : "—"],
-                    ["Free Float", data.freeFloatPct !== null ? `${formatNumber(data.freeFloatPct)}%` : "—"],
+                    ["Máx. 52 sem.", data.fiftyTwoWeekHigh != null ? formatNumber(data.fiftyTwoWeekHigh) : "—"],
+                    ["Free Float", data.freeFloatPct != null ? `${formatNumber(data.freeFloatPct)}%` : "—"],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <div className="text-xs text-text-muted">{label}</div>
@@ -161,12 +161,12 @@ export default async function TickerDetailPage({
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Eficiência</h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
-                    ["Marg. Bruta", data.grossMargins !== null ? `${formatNumber(data.grossMargins)}%` : "—"],
-                    ["Marg. EBITDA", data.ebitdaMargins !== null ? `${formatNumber(data.ebitdaMargins)}%` : "—"],
-                    ["Marg. EBIT", data.operatingMargins !== null ? `${formatNumber(data.operatingMargins)}%` : "—"],
-                    ["Marg. Líquida", data.profitMargin !== null ? `${formatNumber(data.profitMargin)}%` : "—"],
-                    ["Cresc. Receita", data.revenueGrowth !== null ? `${formatNumber(data.revenueGrowth)}%` : "—"],
-                    ["Cresc. Lucro", data.earningsGrowth !== null ? `${formatNumber(data.earningsGrowth)}%` : "—"],
+                    ["Marg. Bruta", data.grossMargins != null ? `${formatNumber(data.grossMargins)}%` : "—"],
+                    ["Marg. EBITDA", data.ebitdaMargins != null ? `${formatNumber(data.ebitdaMargins)}%` : "—"],
+                    ["Marg. EBIT", data.operatingMargins != null ? `${formatNumber(data.operatingMargins)}%` : "—"],
+                    ["Marg. Líquida", data.profitMargin != null ? `${formatNumber(data.profitMargin)}%` : "—"],
+                    ["Cresc. Receita", data.revenueGrowth != null ? `${formatNumber(data.revenueGrowth)}%` : "—"],
+                    ["Cresc. Lucro", data.earningsGrowth != null ? `${formatNumber(data.earningsGrowth)}%` : "—"],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <div className="text-xs text-text-muted">{label}</div>
@@ -181,11 +181,11 @@ export default async function TickerDetailPage({
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Rentabilidade</h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
-                    ["ROE", data.returnOnEquity !== null ? `${formatNumber(data.returnOnEquity)}%` : "—"],
-                    ["ROA", data.returnOnAssets !== null ? `${formatNumber(data.returnOnAssets)}%` : "—"],
-                    ["EBITDA", data.ebitda !== null ? formatCompact(data.ebitda, currency === "BRL" ? "R$" : "US$") : "—"],
-                    ["FCO", data.operatingCashflow !== null ? formatCompact(data.operatingCashflow, currency === "BRL" ? "R$" : "US$") : "—"],
-                    ["FCF", data.freeCashflow !== null ? formatCompact(data.freeCashflow, currency === "BRL" ? "R$" : "US$") : "—"],
+                    ["ROE", data.returnOnEquity != null ? `${formatNumber(data.returnOnEquity)}%` : "—"],
+                    ["ROA", data.returnOnAssets != null ? `${formatNumber(data.returnOnAssets)}%` : "—"],
+                    ["EBITDA", data.ebitda != null ? formatCompact(data.ebitda, currency === "BRL" ? "R$" : "US$") : "—"],
+                    ["FCO", data.operatingCashflow != null ? formatCompact(data.operatingCashflow, currency === "BRL" ? "R$" : "US$") : "—"],
+                    ["FCF", data.freeCashflow != null ? formatCompact(data.freeCashflow, currency === "BRL" ? "R$" : "US$") : "—"],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <div className="text-xs text-text-muted">{label}</div>
@@ -200,11 +200,11 @@ export default async function TickerDetailPage({
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Endividamento & Liquidez</h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
-                    ["Dív./Patrim.", data.debtToEquity !== null ? `${formatNumber(data.debtToEquity)}%` : "—"],
-                    ["Dívida Total", data.totalDebt !== null ? formatCompact(data.totalDebt, currency === "BRL" ? "R$" : "US$") : "—"],
-                    ["Caixa Total", data.totalCash !== null ? formatCompact(data.totalCash, currency === "BRL" ? "R$" : "US$") : "—"],
-                    ["Liq. Corrente", data.currentRatio !== null ? formatNumber(data.currentRatio) : "—"],
-                    ["Liq. Seca", data.quickRatio !== null ? formatNumber(data.quickRatio) : "—"],
+                    ["Dív./Patrim.", data.debtToEquity != null ? `${formatNumber(data.debtToEquity)}%` : "—"],
+                    ["Dívida Total", data.totalDebt != null ? formatCompact(data.totalDebt, currency === "BRL" ? "R$" : "US$") : "—"],
+                    ["Caixa Total", data.totalCash != null ? formatCompact(data.totalCash, currency === "BRL" ? "R$" : "US$") : "—"],
+                    ["Liq. Corrente", data.currentRatio != null ? formatNumber(data.currentRatio) : "—"],
+                    ["Liq. Seca", data.quickRatio != null ? formatNumber(data.quickRatio) : "—"],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <div className="text-xs text-text-muted">{label}</div>
@@ -269,7 +269,7 @@ export default async function TickerDetailPage({
               </Panel>
             )}
 
-            {data.targetMeanPrice !== null ? (
+            {data.targetMeanPrice != null ? (
               <Panel title="Preço-Alvo dos Analistas">
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                   <div>
@@ -279,8 +279,8 @@ export default async function TickerDetailPage({
                   <div>
                     <div className="text-xs text-text-muted">Faixa</div>
                     <div className="text-sm font-medium text-text">
-                      {data.targetLowPrice !== null ? formatNumber(data.targetLowPrice) : "—"} —{" "}
-                      {data.targetHighPrice !== null ? formatNumber(data.targetHighPrice) : "—"}
+                      {data.targetLowPrice != null ? formatNumber(data.targetLowPrice) : "—"} —{" "}
+                      {data.targetHighPrice != null ? formatNumber(data.targetHighPrice) : "—"}
                     </div>
                   </div>
                   <div>
