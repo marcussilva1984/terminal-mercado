@@ -4,6 +4,7 @@ import { StatCard } from "@/components/StatCard";
 import { NewsFeed } from "@/components/NewsFeed";
 import { CurrencyStrengthMeter } from "@/components/CurrencyStrengthMeter";
 import { ZScoreHighlightList } from "@/components/ZScoreHighlightList";
+import { CentralBankRatesPanel } from "@/components/CentralBankRatesPanel";
 import { changeColorClass, formatNumber, formatPct } from "@/lib/format";
 import { getForexPairs, getCurrencyStrength, getDXY } from "@/lib/forexService";
 import { getNews } from "@/lib/sources/rss";
@@ -88,6 +89,8 @@ export default async function ForexPage() {
           )}
         </Panel>
       </div>
+
+      <CentralBankRatesPanel now={now} />
 
       <Panel title="Z-Score — Watchlist Forex" updatedAt={now}>
         {zScoreResult ? (
