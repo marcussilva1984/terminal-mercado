@@ -24,10 +24,9 @@ const TABS = [
   {
     href: "/ticker/PETR4?class=b3",
     label: "Fundamentalista",
-    // Oportunidades e Comparador viraram sub-seções de Fundamentalista (link
-    // rápido no topo da própria página) em vez de abas separadas — a aba
-    // continua "ativa" quando o usuário está em qualquer uma das três.
-    matchPrefix: ["/ticker", "/oportunidades", "/comparador"],
+    // Oportunidades é sub-seção de Fundamentalista; Comparador é aba própria —
+    // não inclui /comparador aqui pra não deixar as duas abas ativas ao mesmo tempo.
+    matchPrefix: ["/ticker", "/oportunidades"],
   },
   { href: "/comparador", label: "Comparador" },
   { href: "/watchlist", label: "Watchlist" },
