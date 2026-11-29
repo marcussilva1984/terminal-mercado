@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { hasDatabase } from "@/lib/db/client";
-import { getLastBreakingNewsCheck, markBreakingNewsChecked, logAlert } from "@/lib/db/alertRepo";
+import { getLastBreakingNewsCheck, markBreakingNewsChecked, logAlert, hasRecentAlert } from "@/lib/db/alertRepo";
 import { getAllNewsWithCategory } from "@/lib/sources/rss";
 import { getNewsPriority } from "@/lib/sentiment";
 
@@ -47,12 +47,16 @@ export async function GET(request: Request) {
     .filter((x): x is { item: (typeof allNews)[number]; priority: "alta" | "media" } => x.priority !== "baixa");
 
   for (const { item, priority } of breaking) {
+    const key = `noticia:${item.url}`;
+    // Dedup por URL com cooldown de 24h — evita reenvio se o RSS atualizar o
+    // timestamp do mesmo artigo ou se o digest normal já tiver mandado antes.
+    if (await hasRecentAlert(key, 24)) continue;
     const label = CATEGORY_LABEL[item.category] ?? item.category;
     const priorityLabel = priority === "alta" ? "Alta Prioridade" : "Média Prioridade";
     const text =
       `${PRIORITY_EMOJI[priority]} <b>${escapeHtml(priorityLabel)} — ${escapeHtml(label)}</b>\n<a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>\n<i>${escapeHtml(item.source)}</i>`;
     await sendTelegramMessage(text).catch((e) => console.error("Falha ao enviar breaking news pro Telegram:", e, item.url));
-    await logAlert(`noticia:${item.url}`, item.title, "noticia", item.url);
+    await logAlert(key, item.title, "noticia", item.url);
   }
 
   await markBreakingNewsChecked();

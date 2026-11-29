@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { hasDatabase } from "@/lib/db/client";
-import { getLastDigestTime, markDigestSent } from "@/lib/db/alertRepo";
+import { getLastDigestTime, markDigestSent, hasRecentAlert, logAlert } from "@/lib/db/alertRepo";
 import { getAllNewsWithCategory } from "@/lib/sources/rss";
 import { sendTelegramMessage, hasTelegramConfig, escapeHtml } from "@/lib/sources/telegram";
 
@@ -53,10 +53,15 @@ export async function GET(request: Request) {
   // link individualmente, em vez de só previsualizar o primeiro link de uma
   // mensagem com vários.
   for (const item of fresh) {
+    const key = `noticia:${item.url}`;
+    // Dedup por URL com cooldown de 24h — evita reenvio se o RSS republicar
+    // o artigo com timestamp atualizado, ou se o breaking-news já tiver mandado.
+    if (await hasRecentAlert(key, 24)) continue;
     const label = CATEGORY_LABEL[item.category] ?? item.category;
     const priority = getNewsPriority(item.title);
     const text = `${PRIORITY_EMOJI[priority]} <b>${escapeHtml(label)}</b>\n<a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>\n<i>${escapeHtml(item.source)}</i>`;
     await sendTelegramMessage(text).catch((e) => console.error("Falha ao enviar notícia pro Telegram:", e, item.url));
+    await logAlert(key, item.title, "noticia", item.url);
   }
 
   await markDigestSent();
