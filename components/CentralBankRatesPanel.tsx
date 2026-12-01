@@ -5,9 +5,10 @@ import {
   fetchBOERate,
   fetchBCBRate,
 } from "@/lib/sources/centralBankRates";
-import { getAllPolicyRates } from "@/lib/db/policyRatesRepo";
-import { hasDatabase } from "@/lib/db/client";
 import { NEXT_MEETINGS } from "@/lib/sources/centralBankMeetings";
+
+// Sem API gratuita: conferidas em 01/12/2026, atualizar após cada decisão
+const MANUAL_RATES: Record<string, number> = { AUD: 4.85, NZD: 2.75, JPY: 1.25, CHF: 0 };
 
 const CURRENCY_META: Record<string, { name: string; flag: string; bank: string; liveSource: boolean }> = {
   BRL: { name: "Real",     flag: "🇧🇷", bank: "BCB/COPOM", liveSource: true },
@@ -48,16 +49,8 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
     }
   }
 
-  let dbMap: Record<string, number> = {};
-  if (hasDatabase()) {
-    try {
-      const rows = await getAllPolicyRates();
-      dbMap = Object.fromEntries(rows.map((r) => [r.currency, r.rate]));
-    } catch { /* sem banco */ }
-  }
-
   const rows = Object.entries(CURRENCY_META).map(([currency, meta]) => {
-    const rate = liveMap[currency] ?? dbMap[currency] ?? null;
+    const rate = liveMap[currency] ?? MANUAL_RATES[currency] ?? null;
     return { currency, ...meta, rate, isLive: liveMap[currency] != null };
   });
 
@@ -154,8 +147,8 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
       )}
 
       <p className="mt-2 text-[10px] text-text-muted leading-relaxed">
-        Fed: EFFR via NY Fed. ECB: BCE Data Portal. BOE: CSV oficial. BCB: SGS série 432. RBA/BOJ/SNB/RBNZ: manual.
-        Datas: estimativas — confirme em{" "}
+        Fed: teto da meta (NY Fed). ECB: BCE Data Portal. BOE: CSV oficial. BCB: SGS série 432. RBA/BOJ/SNB/RBNZ: manual, conferidas em 01/12/2026.
+        Datas dos calendários oficiais (podem mudar). Probabilidades do Fed:{" "}
         <a href="https://www.cmegroup.com/pt/markets/interest-rates/cme-fedwatch-tool.html" target="_blank" rel="noopener noreferrer" className="text-gold-bright hover:underline">
           CME FedWatch ↗
         </a>
