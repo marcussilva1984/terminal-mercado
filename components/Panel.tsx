@@ -25,7 +25,7 @@ export function Panel({
 }) {
   const titleColor = accent ? ACCENT[accent] : ACCENT.gold;
   return (
-    <section className="rounded-lg border border-border bg-panel">
+    <section className="rounded-lg border border-border border-l-2 border-l-gold bg-panel">
       <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
         <h2 className={`text-sm font-semibold tracking-wide uppercase ${titleColor}`}>
           {title}

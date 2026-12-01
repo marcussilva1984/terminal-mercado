@@ -5,10 +5,8 @@ import {
   fetchBOERate,
   fetchBCBRate,
 } from "@/lib/sources/centralBankRates";
+import { getPolicyRates } from "@/lib/forexRates";
 import { NEXT_MEETINGS } from "@/lib/sources/centralBankMeetings";
-
-// Sem API gratuita: conferidas em 01/12/2026, atualizar após cada decisão
-const MANUAL_RATES: Record<string, number> = { AUD: 4.85, NZD: 2.75, JPY: 1.25, CHF: 0 };
 
 const CURRENCY_META: Record<string, { name: string; flag: string; bank: string; liveSource: boolean }> = {
   BRL: { name: "Real",     flag: "🇧🇷", bank: "BCB/COPOM", liveSource: true },
@@ -49,9 +47,12 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
     }
   }
 
+  // AUD/NZD/JPY/CHF vêm da mesma tabela da aba Macro, atualizada pelo cron forex-ideas
+  const stored = new Map((await getPolicyRates()).map((r) => [r.currency, r]));
+
   const rows = Object.entries(CURRENCY_META).map(([currency, meta]) => {
-    const rate = liveMap[currency] ?? MANUAL_RATES[currency] ?? null;
-    return { currency, ...meta, rate, isLive: liveMap[currency] != null };
+    const rate = liveMap[currency] ?? stored.get(currency)?.rate ?? null;
+    return { currency, ...meta, rate, isLive: liveMap[currency] != null, status: stored.get(currency)?.status };
   });
 
   rows.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1));
@@ -107,12 +108,12 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
                     <span className="text-xs text-text-muted w-14 text-right">N/A</span>
                   )}
                   <span className={`text-[10px] ${row.isLive ? "text-up" : "text-text-muted"} w-14 text-right`}>
-                    {row.isLive ? "● ao vivo" : "● manual"}
+                    {row.isLive ? "● ao vivo" : `● ${row.status ?? "sem dado"}`}
                   </span>
                 </div>
               </div>
 
-              {/* Chips de datas + probabilidades */}
+              {/* Chips de datas */}
               {upcoming.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1 pl-[calc(1.75rem+0.375rem)]">
                   {upcoming.map((iso, i) => (
@@ -147,7 +148,7 @@ export async function CentralBankRatesPanel({ now }: { now: string }) {
       )}
 
       <p className="mt-2 text-[10px] text-text-muted leading-relaxed">
-        Fed: teto da meta (NY Fed). ECB: BCE Data Portal. BOE: CSV oficial. BCB: SGS série 432. RBA/BOJ/SNB/RBNZ: manual, conferidas em 01/12/2026.
+        Fed: teto da meta (NY Fed). ECB: BCE Data Portal. BOE: CSV oficial. BCB: SGS série 432. RBA/BOJ/SNB/RBNZ: mesma tabela da aba Macro ("estimado" = consenso, ainda não confirmado).
         Datas dos calendários oficiais (podem mudar). Probabilidades do Fed:{" "}
         <a href="https://www.cmegroup.com/pt/markets/interest-rates/cme-fedwatch-tool.html" target="_blank" rel="noopener noreferrer" className="text-gold-bright hover:underline">
           CME FedWatch ↗

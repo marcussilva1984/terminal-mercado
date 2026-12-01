@@ -1,6 +1,6 @@
 "use client";
 
-const COLORS = ["#d4af37", "#18c964", "#f5455c", "#5b9bd5", "#f5a524", "#9b59b6", "#1abc9c", "#e67e22"];
+const COLORS = ["#ff9f0a", "#22e584", "#ff4d5e", "#5b9bd5", "#ffd60a", "#9b59b6", "#1abc9c", "#e67e22"];
 
 export interface PieSlice {
   label: string;

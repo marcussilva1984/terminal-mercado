@@ -23,13 +23,13 @@ export const STALE_RATE_DAYS = 60;
 
 // Usado só sem banco configurado (dev local sem DATABASE_URL).
 const FALLBACK_RATES: PolicyRate[] = [
-  { currency: "AUD", rate: 4.6, status: "manual", source: "Fallback (RBA 29/09/2026)", confirmedAt: "2026-09-29T04:30:00Z" },
+  { currency: "AUD", rate: 4.85, status: "manual", source: "Fallback (RBA 03/11/2026)", confirmedAt: "2026-11-03T03:30:00Z" },
   { currency: "USD", rate: 4.0, status: "manual", source: "Fallback (Fed 28/10/2026)", confirmedAt: "2026-10-28T18:00:00Z" },
-  { currency: "GBP", rate: 3.75, status: "manual", source: "Fallback (BoE 17/09/2026)", confirmedAt: "2026-09-17T11:00:00Z" },
-  { currency: "NZD", rate: 3.0, status: "manual", source: "Fallback (RBNZ 28/10/2026)", confirmedAt: "2026-10-28T01:00:00Z" },
+  { currency: "GBP", rate: 4.0, status: "manual", source: "Fallback (BoE 05/11/2026)", confirmedAt: "2026-11-05T12:00:00Z" },
+  { currency: "NZD", rate: 2.75, status: "manual", source: "Fallback (RBNZ 28/10/2026)", confirmedAt: "2026-10-28T01:00:00Z" },
   { currency: "EUR", rate: 2.65, status: "manual", source: "Fallback (BCE 29/10/2026)", confirmedAt: "2026-10-29T13:15:00Z" },
   { currency: "CAD", rate: 2.5, status: "manual", source: "Fallback (BoC 28/10/2026)", confirmedAt: "2026-10-28T13:45:00Z" },
-  { currency: "JPY", rate: 1.0, status: "manual", source: "Fallback (BoJ jul/2026)", confirmedAt: "2026-07-31T03:00:00Z" },
+  { currency: "JPY", rate: 1.25, status: "manual", source: "Fallback (BoJ set/2026)", confirmedAt: "2026-09-18T03:00:00Z" },
   { currency: "CHF", rate: 0.0, status: "manual", source: "Fallback (SNB 24/09/2026)", confirmedAt: "2026-09-24T07:30:00Z" },
 ];
 
