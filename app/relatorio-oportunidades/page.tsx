@@ -10,7 +10,7 @@ import { hasDatabase } from "@/lib/db/client";
 import { formatPrice } from "@/lib/format";
 import { PrintButton } from "@/components/PrintButton";
 
-export const revalidate = 240;
+export const dynamic = "force-dynamic";
 
 function dedupe(a: { symbol: string; label: string }[], b: { symbol: string; label: string }[]) {
   const merged = [...a, ...b];

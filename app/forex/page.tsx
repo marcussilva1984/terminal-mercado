@@ -10,7 +10,7 @@ import { getForexPairs, getCurrencyStrength, getDXY } from "@/lib/forexService";
 import { getNews } from "@/lib/sources/rss";
 import { getZScoreHighlights } from "@/lib/zscoreService";
 
-export const revalidate = 240;
+export const dynamic = "force-dynamic";
 
 export default async function ForexPage() {
   const now = new Date().toISOString();

@@ -5,7 +5,7 @@ import { ForexCotPanel } from "@/components/ForexCotPanel";
 import { ForexIdeaCard } from "@/components/ForexIdeaCard";
 import { ForexScoreboard } from "@/components/ForexScoreboard";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 function Section({
   title,

@@ -17,7 +17,7 @@ import { InsightsList } from "@/components/InsightsList";
 import { AnalystRadar } from "@/components/AnalystRadar";
 import type { AnalystTarget } from "@/lib/sources/yahooAnalyst";
 
-export const revalidate = 240;
+export const dynamic = "force-dynamic";
 
 async function getFiiAnalystTargets(): Promise<AnalystTarget[]> {
   try {
