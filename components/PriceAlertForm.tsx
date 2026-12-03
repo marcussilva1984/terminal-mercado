@@ -12,6 +12,13 @@ interface PriceAlert {
   createdAt: string;
 }
 
+interface LivePrice {
+  id: number;
+  price: number | null;
+  changePct: number | null;
+  currency: string | null;
+}
+
 const ASSET_CLASSES = [
   { value: "cripto", label: "Cripto" },
   { value: "b3", label: "B3 / Brasil" },
@@ -22,6 +29,7 @@ const ASSET_CLASSES = [
 
 export function PriceAlertForm() {
   const [alerts, setAlerts] = useState<PriceAlert[]>([]);
+  const [livePrices, setLivePrices] = useState<LivePrice[]>([]);
   const [symbol, setSymbol] = useState("");
   const [assetClass, setAssetClass] = useState("cripto");
   const [direction, setDirection] = useState<"above" | "below">("above");
@@ -31,7 +39,14 @@ export function PriceAlertForm() {
 
   const load = useCallback(async () => {
     const res = await fetch("/api/price-alerts").catch(() => null);
-    if (res?.ok) setAlerts(await res.json());
+    if (res?.ok) {
+      const data: PriceAlert[] = await res.json();
+      setAlerts(data);
+      if (data.length > 0) {
+        const pricesRes = await fetch("/api/price-alerts/prices").catch(() => null);
+        if (pricesRes?.ok) setLivePrices(await pricesRes.json());
+      }
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -134,27 +149,56 @@ export function PriceAlertForm() {
 
       {alerts.length > 0 && (
         <div className="flex flex-col divide-y divide-border/50">
-          {alerts.map((alert) => (
-            <div key={alert.id} className="flex items-center justify-between py-2">
-              <div className="flex items-center gap-3">
-                <span className="font-medium text-sm text-text">{alert.symbol}</span>
-                <span className="text-xs text-text-muted">{ASSET_CLASSES.find((a) => a.value === alert.assetClass)?.label ?? alert.assetClass}</span>
-                <span className={`text-xs font-medium ${alert.direction === "above" ? "text-green-400" : "text-red-400"}`}>
-                  {alert.direction === "above" ? "▲ acima de" : "▼ abaixo de"}
-                </span>
-                <span className="text-sm text-text">
-                  {alert.targetPrice.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                </span>
+          {alerts.map((alert) => {
+            const live = livePrices.find((p) => p.id === alert.id);
+            const currency = live?.currency ?? "";
+            const fmtOpts: Intl.NumberFormatOptions =
+              currency === "BRL"
+                ? { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }
+                : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+            const fmtPrice = (v: number) =>
+              currency === "BRL"
+                ? v.toLocaleString("pt-BR", fmtOpts)
+                : `$${v.toLocaleString("en-US", fmtOpts)}`;
+            const changePct = live?.changePct;
+            const changeColor = changePct == null ? "" : changePct >= 0 ? "text-green-400" : "text-red-400";
+
+            return (
+              <div key={alert.id} className="flex items-center justify-between py-2 gap-2 flex-wrap">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="font-medium text-sm text-text">{alert.symbol}</span>
+                  <span className="text-xs text-text-muted">{ASSET_CLASSES.find((a) => a.value === alert.assetClass)?.label ?? alert.assetClass}</span>
+                  <span className={`text-xs font-medium ${alert.direction === "above" ? "text-green-400" : "text-red-400"}`}>
+                    {alert.direction === "above" ? "▲ acima de" : "▼ abaixo de"}
+                  </span>
+                  <span className="text-sm text-text">
+                    {fmtPrice(alert.targetPrice)}
+                  </span>
+                  {live?.price != null ? (
+                    <span className="text-xs text-text-muted">
+                      atual: <span className="text-text font-medium">{fmtPrice(live.price)}</span>
+                      {changePct != null && (
+                        <span className={`ml-1 ${changeColor}`}>
+                          ({changePct >= 0 ? "+" : ""}{changePct.toFixed(2)}%)
+                        </span>
+                      )}
+                    </span>
+                  ) : live !== undefined ? (
+                    <span className="text-xs text-text-muted">preço indisponível</span>
+                  ) : (
+                    <span className="text-xs text-text-muted animate-pulse">carregando…</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => handleDelete(alert.id)}
+                  className="text-xs text-text-muted hover:text-red-400 transition-colors"
+                  title="Remover alerta"
+                >
+                  ✕
+                </button>
               </div>
-              <button
-                onClick={() => handleDelete(alert.id)}
-                className="text-xs text-text-muted hover:text-red-400 transition-colors"
-                title="Remover alerta"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
