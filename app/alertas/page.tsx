@@ -1,5 +1,6 @@
 import { Panel } from "@/components/Panel";
 import { AlertCategoryPanels } from "@/components/AlertCategoryPanels";
+import { PriceAlertForm } from "@/components/PriceAlertForm";
 import { getRecentAlerts } from "@/lib/db/alertRepo";
 import { getWatchlist } from "@/lib/db/watchlistRepo";
 import { hasDatabase } from "@/lib/db/client";
@@ -42,6 +43,17 @@ export default async function AlertasPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-xl font-semibold text-text">Alertas</h1>
+        <p className="mt-1 text-sm text-text-muted">
+          Configure um alerta de preço — avisa uma vez no Telegram quando o ativo atingir o valor e se desativa sozinho.
+        </p>
+      </div>
+
+      <Panel title="📡 Alertas de Preço" updatedAt={now}>
+        <PriceAlertForm />
+      </Panel>
+
+      <div>
+        <h2 className="text-base font-semibold text-text">Histórico de Alertas</h2>
         <p className="mt-1 text-sm text-text-muted">
           Espelho de tudo que já foi (ou seria) enviado pro Telegram, agrupado por categoria — útil
           pra conferir aqui quando você não está com o celular por perto. Últimos 30 dias. Notícias e
