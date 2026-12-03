@@ -8,9 +8,7 @@ const TABS = [
   { href: "/", label: "Resumo do Dia" },
   {
     href: "/noticias",
-    label: "Notícias",
-    // Alertas virou sub-seção de Notícias (link rápido no topo da página)
-    // em vez de aba separada.
+    label: "Oportunidades",
     matchPrefix: ["/noticias", "/alertas"],
   },
   { href: "/acoes", label: "Ações (B3)" },
