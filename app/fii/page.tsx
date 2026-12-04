@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { Panel } from "@/components/Panel";
 import { StatCard } from "@/components/StatCard";
 import { NewsFeed } from "@/components/NewsFeed";
@@ -18,6 +19,11 @@ import { AnalystRadar } from "@/components/AnalystRadar";
 import type { AnalystTarget } from "@/lib/sources/yahooAnalyst";
 
 export const dynamic = "force-dynamic";
+
+const getCachedIfix = unstable_cache(() => getYahooQuote("IFIX.SA"), ["fii-ifix"], { revalidate: 5 * 60 });
+const getCachedDY = unstable_cache(() => getFiiDividendYieldRanking(20), ["fii-dy-ranking"], { revalidate: 60 * 60 });
+const getCachedSector = unstable_cache(() => getFiiSectorPerformance(), ["fii-sector"], { revalidate: 60 * 60 });
+const getCachedFiiNews = unstable_cache(() => getNews("fii", 10), ["fii-news"], { revalidate: 5 * 60 });
 
 async function getFiiAnalystTargets(): Promise<AnalystTarget[]> {
   try {
@@ -68,10 +74,10 @@ export default async function FiiPage() {
   const now = new Date().toISOString();
 
   const [ifixResult, dyResult, sectorResult, news, upcomingDividends, moneyFlowIdeas, analystTargets] = await Promise.all([
-    getYahooQuote("IFIX.SA").catch(() => null),
-    getFiiDividendYieldRanking(20).catch(() => null),
-    getFiiSectorPerformance().catch(() => null),
-    getNews("fii", 10),
+    getCachedIfix().catch(() => null),
+    getCachedDY().catch(() => null),
+    getCachedSector().catch(() => null),
+    getCachedFiiNews(),
     getUpcomingDividends().catch(() => null),
     getFiiMoneyFlowIdeas().catch(() => null),
     getFiiAnalystTargets().catch(() => [] as AnalystTarget[]),

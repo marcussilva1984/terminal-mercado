@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { getForexIdeas, currencyExposure, type ForexIdea } from "@/lib/forexIdeas";
 import { getTrackedIdeas, type TrackedIdea } from "@/lib/db/forexIdeaRepo";
 import { ForexRatesTable } from "@/components/ForexRatesTable";
@@ -6,6 +7,8 @@ import { ForexIdeaCard } from "@/components/ForexIdeaCard";
 import { ForexScoreboard } from "@/components/ForexScoreboard";
 
 export const dynamic = "force-dynamic";
+
+const getCachedForexIdeas = unstable_cache(() => getForexIdeas(), ["forex-ideias"], { revalidate: 60 * 60 });
 
 function Section({
   title,
@@ -40,7 +43,7 @@ function Section({
 
 export default async function ForexIdeiasPage() {
   const [{ ideas, prices, rates, cot, updatedAt }, tracked] = await Promise.all([
-    getForexIdeas(),
+    getCachedForexIdeas(),
     getTrackedIdeas().catch(() => [] as TrackedIdea[]),
   ]);
 

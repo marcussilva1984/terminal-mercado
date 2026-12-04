@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { Panel } from "@/components/Panel";
 import { NewsFeed } from "@/components/NewsFeed";
 import { StatCard } from "@/components/StatCard";
@@ -16,14 +17,19 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const getCachedYields = unstable_cache(() => getUSYieldCurve(), ["macro-yields"], { revalidate: 5 * 60 });
+const getCachedCalendar = unstable_cache(() => getWeeklyCalendar(), ["macro-calendar"], { revalidate: 60 * 60 });
+const getCachedMacroNews = unstable_cache(() => getNews("macro", 40), ["macro-news"], { revalidate: 5 * 60 });
+const getCachedPolicyRates = unstable_cache(() => getPolicyRates(), ["macro-policy-rates"], { revalidate: 60 * 60 });
+
 export default async function MacroPage() {
   const now = new Date().toISOString();
 
   const [yieldsResult, calendarResult, macroNews, policyRates] = await Promise.all([
-    getUSYieldCurve().catch(() => null),
-    getWeeklyCalendar().catch(() => null),
-    getNews("macro", 40),
-    getPolicyRates(),
+    getCachedYields().catch(() => null),
+    getCachedCalendar().catch(() => null),
+    getCachedMacroNews(),
+    getCachedPolicyRates().catch(() => []),
   ]);
 
   const rateDecisions = calendarResult

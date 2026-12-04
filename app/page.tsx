@@ -6,6 +6,7 @@ import { EconomicCalendar } from "@/components/EconomicCalendar";
 import { CopyResumoButton } from "@/components/CopyResumoButton";
 import { Headline } from "@/components/Headline";
 import { DailyHighlightsList } from "@/components/DailyHighlightsList";
+import { unstable_cache } from "next/cache";
 import { getNews } from "@/lib/sources/rss";
 import { isExtremeNews } from "@/lib/sentiment";
 import { getFlowHistory } from "@/lib/sources/b3Flow";
@@ -17,20 +18,21 @@ import { buildDailyHighlights } from "@/lib/dailyHighlights";
 import { getFatosRelevantes } from "@/lib/sources/cvmFatosRelevantes";
 import { matchFatosRelevantes } from "@/lib/valuation";
 
-// Pouco tráfego = ISR fica "presa" em cache velho até alguém disparar a
-// revalidação em segundo plano. Renderizar sempre fresco garante que o F5
-// do usuário sempre reflita o estado atual das fontes (cada uma com seu
-// próprio cache curto, então não sobrecarrega as APIs externas).
 export const dynamic = "force-dynamic";
+
+const getCachedHomeNews = unstable_cache(() => getNews(undefined, 15), ["home-news"], { revalidate: 5 * 60 });
+const getCachedFlow = unstable_cache(() => getFlowHistory(), ["home-b3flow"], { revalidate: 10 * 60 });
+const getCachedCalendar = unstable_cache(() => getWeeklyCalendar(), ["home-calendar"], { revalidate: 60 * 60 });
+const getCachedFatos = unstable_cache(() => getFatosRelevantes(60), ["home-fatos-relevantes"], { revalidate: 10 * 60 });
 
 export default async function HomePage() {
   const [news, flowResult, zScoreHighlights, highlightCards, calendarResult, fatos] = await Promise.all([
-    getNews(undefined, 15),
-    getFlowHistory().catch(() => null),
+    getCachedHomeNews(),
+    getCachedFlow().catch(() => null),
     getZScoreHighlights().catch(() => null),
     getRealHighlightCards().catch(() => []),
-    getWeeklyCalendar().catch(() => null),
-    getFatosRelevantes(60).catch(() => []),
+    getCachedCalendar().catch(() => null),
+    getCachedFatos().catch(() => []),
   ]);
 
   const radarEvents = calendarResult ? filterUpcoming(filterHighSignal(calendarResult)).slice(0, 20) : null;

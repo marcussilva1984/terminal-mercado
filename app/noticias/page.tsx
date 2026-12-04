@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { Panel } from "@/components/Panel";
 import { NewsBoard } from "@/components/NewsBoard";
 import { getAllNewsWithCategory } from "@/lib/sources/rss";
@@ -7,10 +8,16 @@ import { hasDatabase } from "@/lib/db/client";
 
 export const dynamic = "force-dynamic";
 
+const getCachedNews = unstable_cache(
+  () => getAllNewsWithCategory(80),
+  ["noticias-all-news"],
+  { revalidate: 5 * 60 }
+);
+
 export default async function NoticiasPage() {
   const now = new Date().toISOString();
   const [items, watchlist] = await Promise.all([
-    getAllNewsWithCategory(80).catch(() => []),
+    getCachedNews().catch(() => []),
     hasDatabase() ? getWatchlist().catch(() => []) : Promise.resolve([]),
   ]);
   const watchlistSymbols = watchlist.map((w) => w.symbol);

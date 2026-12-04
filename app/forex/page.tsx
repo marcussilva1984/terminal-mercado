@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { Panel } from "@/components/Panel";
 import { StatCard } from "@/components/StatCard";
 import { NewsFeed } from "@/components/NewsFeed";
@@ -12,14 +13,19 @@ import { getZScoreHighlights } from "@/lib/zscoreService";
 
 export const dynamic = "force-dynamic";
 
+const getCachedForexPairs = unstable_cache(() => getForexPairs(), ["forex-pairs"], { revalidate: 2 * 60 });
+const getCachedStrength = unstable_cache(() => getCurrencyStrength(), ["forex-strength"], { revalidate: 2 * 60 });
+const getCachedDXY = unstable_cache(() => getDXY(), ["forex-dxy"], { revalidate: 2 * 60 });
+const getCachedForexNews = unstable_cache(() => getNews("forex", 10), ["forex-news"], { revalidate: 5 * 60 });
+
 export default async function ForexPage() {
   const now = new Date().toISOString();
 
   const [pairsResult, strengthResult, dxyResult, news, zScoreResult] = await Promise.all([
-    getForexPairs().catch(() => null),
-    getCurrencyStrength().catch(() => null),
-    getDXY().catch(() => null),
-    getNews("forex", 10),
+    getCachedForexPairs().catch(() => null),
+    getCachedStrength().catch(() => null),
+    getCachedDXY().catch(() => null),
+    getCachedForexNews(),
     getZScoreHighlights("forex").catch(() => null),
   ]);
 
