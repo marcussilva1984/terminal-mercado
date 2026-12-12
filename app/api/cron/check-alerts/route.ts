@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { hasDatabase } from "@/lib/db/client";
@@ -160,9 +161,9 @@ export async function GET(request: Request) {
     const stockSymbols = STOCKS_WATCHLIST.map((w) => w.symbol);
     const b3Symbols = B3_WATCHLIST.map((w) => `${w.symbol}.SA`);
     const symbols = [...stockSymbols, ...b3Symbols].join(",");
-    const res = await fetch(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
+    const res = await fetchWithTimeout(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
       cache: "no-store",
-    });
+    }, 20000);
     const json = await res.json();
     if (json.available) {
       const targets: AnalystTarget[] = json.data;
@@ -291,9 +292,9 @@ export async function GET(request: Request) {
       const q = fiiQuotes[`${w.symbol}.SA`];
       if (!q || q.changePct > -3) continue;
       try {
-        const res = await fetch(`${getBaseUrl()}/api/ticker-detail?symbol=${encodeURIComponent(`${w.symbol}.SA`)}`, {
+        const res = await fetchWithTimeout(`${getBaseUrl()}/api/ticker-detail?symbol=${encodeURIComponent(`${w.symbol}.SA`)}`, {
           next: { revalidate: 120 },
-        });
+        }, 20000);
         const json = await res.json();
         const exDividendDate = json?.data?.exDividendDate as string | null | undefined;
         const today = new Date().toISOString().slice(0, 10);

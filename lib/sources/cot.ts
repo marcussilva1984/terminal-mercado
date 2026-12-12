@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 // Relatório COT (Commitments of Traders) da CFTC — API pública Socrata, sem chave.
 // Dataset 6dca-aqww = Legacy Futures Only, publicado toda sexta com posição da terça.
 // "Non-commercial" = especuladores (fundos/large specs), o grupo que mostra o
@@ -43,7 +44,7 @@ export async function getCotPositions(): Promise<CotPosition[]> {
     $limit: "1000",
   });
 
-  const res = await fetch(`${COT_URL}?${params}`, { next: { revalidate: 6 * 60 * 60 } });
+  const res = await fetchWithTimeout(`${COT_URL}?${params}`, { next: { revalidate: 6 * 60 * 60 } });
   if (!res.ok) throw new Error(`CFTC respondeu ${res.status}`);
   const rows: CotRow[] = await res.json();
 

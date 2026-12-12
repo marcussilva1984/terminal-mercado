@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { BROWSER_USER_AGENT } from "@/lib/sources/httpHeaders";
 export interface YahooQuote {
   symbol: string;
@@ -25,7 +26,7 @@ export function yahooTradingDate(unixSeconds: number, gmtOffsetSeconds: number, 
 export async function getYahooQuote(symbol: string, revalidateSeconds = 300): Promise<YahooQuote | null> {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     headers: { "user-agent": BROWSER_USER_AGENT },
     next: { revalidate: revalidateSeconds },
   });
@@ -79,7 +80,7 @@ export type YahooScreenerId = "day_gainers" | "day_losers" | "most_actives";
 export async function getYahooScreener(scrId: YahooScreenerId, count = 25): Promise<YahooScreenerItem[]> {
   const url = `https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?lang=en-US&region=US&scrIds=${scrId}&count=${count}`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     headers: { "user-agent": BROWSER_USER_AGENT },
     next: { revalidate: 5 * 60 },
   });

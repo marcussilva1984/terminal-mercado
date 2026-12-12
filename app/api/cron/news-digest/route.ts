@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { hasDatabase } from "@/lib/db/client";
-import { getLastDigestTime, markDigestSent, hasRecentAlert, logAlert } from "@/lib/db/alertRepo";
+import { getLastDigestTime, markDigestSent, getRecentAlertKeys, logAlert } from "@/lib/db/alertRepo";
 import { getAllNewsWithCategory } from "@/lib/sources/rss";
 import { sendTelegramMessage, hasTelegramConfig, escapeHtml } from "@/lib/sources/telegram";
 
@@ -52,11 +52,13 @@ export async function GET(request: Request) {
   // Telegram consegue montar o preview grande (imagem + descrição) de cada
   // link individualmente, em vez de só previsualizar o primeiro link de uma
   // mensagem com vários.
+  const seen = await getRecentAlertKeys(fresh.map((item) => `noticia:${item.url}`), 24);
   for (const item of fresh) {
     const key = `noticia:${item.url}`;
     // Dedup por URL com cooldown de 24h — evita reenvio se o RSS republicar
     // o artigo com timestamp atualizado, ou se o breaking-news já tiver mandado.
-    if (await hasRecentAlert(key, 24)) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
     const label = CATEGORY_LABEL[item.category] ?? item.category;
     const priority = getNewsPriority(item.title);
     const text = `${PRIORITY_EMOJI[priority]} <b>${escapeHtml(label)}</b>\n<a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>\n<i>${escapeHtml(item.source)}</i>`;

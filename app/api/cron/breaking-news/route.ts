@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { hasDatabase } from "@/lib/db/client";
-import { getLastBreakingNewsCheck, markBreakingNewsChecked, logAlert, hasRecentAlert } from "@/lib/db/alertRepo";
+import { getLastBreakingNewsCheck, markBreakingNewsChecked, logAlert, getRecentAlertKeys } from "@/lib/db/alertRepo";
 import { getAllNewsWithCategory } from "@/lib/sources/rss";
 import { getNewsPriority } from "@/lib/sentiment";
 
@@ -46,11 +46,13 @@ export async function GET(request: Request) {
     .map((item) => ({ item, priority: getNewsPriority(item.title) }))
     .filter((x): x is { item: (typeof allNews)[number]; priority: "alta" | "media" } => x.priority !== "baixa");
 
+  const seen = await getRecentAlertKeys(breaking.map(({ item }) => `noticia:${item.url}`), 24);
   for (const { item, priority } of breaking) {
     const key = `noticia:${item.url}`;
     // Dedup por URL com cooldown de 24h — evita reenvio se o RSS atualizar o
     // timestamp do mesmo artigo ou se o digest normal já tiver mandado antes.
-    if (await hasRecentAlert(key, 24)) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
     const label = CATEGORY_LABEL[item.category] ?? item.category;
     const priorityLabel = priority === "alta" ? "Alta Prioridade" : "Média Prioridade";
     const text =

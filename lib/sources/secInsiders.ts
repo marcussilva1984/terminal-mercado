@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 // Transações de insiders (Form 4) via SEC EDGAR — API oficial e gratuita do
 // governo dos EUA, sem chave (só exige um User-Agent identificável, que a
 // própria SEC pede por política de acesso justo, não é bloqueio).
@@ -7,7 +8,7 @@ let tickerCikMap: Map<string, string> | null = null;
 
 async function getCikForSymbol(symbol: string): Promise<string | null> {
   if (!tickerCikMap) {
-    const res = await fetch("https://www.sec.gov/files/company_tickers.json", {
+    const res = await fetchWithTimeout("https://www.sec.gov/files/company_tickers.json", {
       headers: { "user-agent": UA },
       next: { revalidate: 24 * 60 * 60 },
     });
@@ -27,7 +28,7 @@ interface Form4Filing {
 }
 
 async function getRecentForm4Filings(cik: string, limit: number): Promise<Form4Filing[]> {
-  const res = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, {
+  const res = await fetchWithTimeout(`https://data.sec.gov/submissions/CIK${cik}.json`, {
     headers: { "user-agent": UA },
     next: { revalidate: 60 * 60 },
   });
@@ -84,7 +85,7 @@ async function fetchRawXmlUrl(cik: string, accessionNumber: string, primaryDocum
 async function parseForm4(symbol: string, cik: string, filing: Form4Filing): Promise<InsiderTransaction[]> {
   try {
     const xmlUrl = await fetchRawXmlUrl(cik, filing.accessionNumber, filing.primaryDocument);
-    const res = await fetch(xmlUrl, { headers: { "user-agent": UA }, next: { revalidate: 60 * 60 } });
+    const res = await fetchWithTimeout(xmlUrl, { headers: { "user-agent": UA }, next: { revalidate: 60 * 60 } });
     if (!res.ok) return [];
     const xml = await res.text();
 

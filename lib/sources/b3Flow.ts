@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import * as cheerio from "cheerio";
 import { BROWSER_USER_AGENT } from "@/lib/sources/httpHeaders";
 
@@ -35,10 +36,10 @@ export async function getFlowHistory(): Promise<FlowDayRaw[]> {
   // Cache curto (60s) — as páginas usam ISR (revalidate: 30s) agora, então um
   // fetch com no-store aqui forçaria a página inteira a voltar a ser 100%
   // dinâmica (Next trata qualquer no-store dentro da rota como opt-out do ISR).
-  const res = await fetch(SOURCE_URL, {
+  const res = await fetchWithTimeout(SOURCE_URL, {
     headers: { "user-agent": BROWSER_USER_AGENT },
     next: { revalidate: 60 },
-  });
+  }, 20000);
 
   if (!res.ok) {
     throw new Error(`dadosdemercado.com.br respondeu ${res.status}`);

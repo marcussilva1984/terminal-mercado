@@ -1,3 +1,5 @@
+import { fetchB3CalendarDates } from "@/lib/calendarDates";
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { unstable_cache } from "next/cache";
 import { Panel } from "@/components/Panel";
 import { NewsFeed } from "@/components/NewsFeed";
@@ -34,9 +36,9 @@ export const revalidate = 240;
 async function computeB3AnalystTargets(): Promise<AnalystTarget[] | null> {
   try {
     const symbols = B3_WATCHLIST.map((w) => `${w.symbol}.SA`).join(",");
-    const res = await fetch(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
+    const res = await fetchWithTimeout(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
       next: { revalidate: 120 },
-    });
+    }, 20000);
     const json = await res.json();
     if (!json.available) return null;
     return json.data as AnalystTarget[];
@@ -53,33 +55,19 @@ interface UpcomingEarnings {
 
 async function computeUpcomingEarnings(): Promise<UpcomingEarnings[]> {
   const watchlist = hasDatabase() ? await getWatchlist("b3") : B3_WATCHLIST.map((w, i) => ({ ...w, id: i }));
-  const results = await Promise.all(
-    watchlist.map(async (w) => {
-      try {
-        const res = await fetch(`${getBaseUrl()}/api/ticker-detail?symbol=${encodeURIComponent(`${w.symbol}.SA`)}`, {
-          next: { revalidate: 120 },
-        });
-        const json = await res.json();
-        if (json.available && json.data.nextEarningsDate) {
-          return { symbol: w.symbol, label: w.label, nextEarningsDate: json.data.nextEarningsDate as string };
-        }
-      } catch {
-        // fonte indisponível pra esse papel — segue pros demais
-      }
-      return null;
-    })
-  );
+  const dates = await fetchB3CalendarDates(watchlist.map((w) => w.symbol));
+  const results = watchlist.map((w) => {
+    const nextEarningsDate = dates.get(w.symbol)?.nextEarningsDate;
+    return nextEarningsDate ? { symbol: w.symbol, label: w.label, nextEarningsDate } : null;
+  });
   const today = new Date().toISOString().slice(0, 10);
   return results
     .filter((r): r is UpcomingEarnings => r !== null && r.nextEarningsDate >= today)
     .sort((a, b) => a.nextEarningsDate.localeCompare(b.nextEarningsDate));
 }
 
-// As duas funções acima fazem dezenas de auto-fetches HTTP pro próprio app
-// (uma por ativo da watchlist B3, hoje ~33) — sem cache isso rodava do zero
-// em toda visita à página, sendo o motivo real da aba Ações continuar bem
-// mais lenta que as outras mesmo depois de outras otimizações. Mesmo padrão
-// de cache já usado nos outros agregadores pesados do site.
+// As duas funções acima consultam o Yahoo pra watchlist B3 inteira — cache pra
+// não repetir isso a cada visita.
 const getB3AnalystTargets = unstable_cache(computeB3AnalystTargets, ["b3-analyst-targets"], {
   revalidate: 15 * 60,
 });

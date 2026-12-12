@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { unstable_cache } from "next/cache";
 import { getZScoreHighlights } from "@/lib/zscoreService";
 import { getWatchlist } from "@/lib/db/watchlistRepo";
@@ -201,9 +202,9 @@ async function computeB3MoneyFlowIdeas(): Promise<MoneyFlowIdea[]> {
     getFatosRelevantes(60),
     (async () => {
       const symbols = watchlist.map((w) => `${w.symbol}.SA`).join(",");
-      const res = await fetch(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
         next: { revalidate: 120 },
-      });
+      }, 20000);
       const json = await res.json();
       if (!json.available) return [];
       return json.data as AnalystTarget[];

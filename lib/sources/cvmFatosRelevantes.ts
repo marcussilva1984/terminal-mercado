@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { BROWSER_USER_AGENT } from "@/lib/sources/httpHeaders";
 import { unzipSync, strFromU8 } from "fflate";
 import { unstable_cache } from "next/cache";
@@ -23,10 +24,10 @@ function parseBRDate(raw: string): string {
 async function fetchYearCsv(year: number): Promise<string> {
   // no-store: o zip (~3MB) estoura o limite de 2MB do cache de fetch. Quem é
   // cacheado é o resultado já filtrado (getYearItems).
-  const res = await fetch(`${BASE_URL}/ipe_cia_aberta_${year}.zip`, {
+  const res = await fetchWithTimeout(`${BASE_URL}/ipe_cia_aberta_${year}.zip`, {
     headers: { "user-agent": BROWSER_USER_AGENT },
     cache: "no-store",
-  });
+  }, 20000);
   if (!res.ok) throw new Error(`CVM respondeu ${res.status} para o ano ${year}`);
 
   const buffer = new Uint8Array(await res.arrayBuffer());

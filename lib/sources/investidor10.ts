@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { BROWSER_USER_AGENT } from "@/lib/sources/httpHeaders";
 import * as cheerio from "cheerio";
 
@@ -12,10 +13,10 @@ const URL = "https://investidor10.com.br/fiis/rankings/maior-dividend-yield/";
 // Tabela server-renderizada (sem precisar de JS) com o ranking de FIIs por dividend
 // yield dos últimos 12 meses, ordenado desc pela própria página.
 export async function getFiiDividendYieldRanking(limit = 20): Promise<FiiDividendYield[]> {
-  const res = await fetch(URL, {
+  const res = await fetchWithTimeout(URL, {
     headers: { "user-agent": BROWSER_USER_AGENT },
     next: { revalidate: 6 * 60 * 60 },
-  });
+  }, 20000);
 
   if (!res.ok) throw new Error(`investidor10.com.br respondeu ${res.status}`);
 

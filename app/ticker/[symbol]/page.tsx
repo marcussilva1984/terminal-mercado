@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import Link from "next/link";
 import { Panel } from "@/components/Panel";
 import { TickerChart } from "@/components/TickerChart";
@@ -49,9 +50,9 @@ export default async function TickerDetailPage({
   let error: string | undefined;
 
   try {
-    const res = await fetch(`${getBaseUrl()}/api/ticker-detail?symbol=${encodeURIComponent(yahooSymbol)}`, {
+    const res = await fetchWithTimeout(`${getBaseUrl()}/api/ticker-detail?symbol=${encodeURIComponent(yahooSymbol)}`, {
       next: { revalidate: 120 },
-    });
+    }, 20000);
     const json = await res.json();
     if (json.available) data = json.data;
     else error = json.error;

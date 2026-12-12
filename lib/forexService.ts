@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { getYahooQuote, getYahooQuotes } from "@/lib/sources/yahoo";
 
 export const G8_CURRENCIES = ["USD", "EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "NZD"] as const;
@@ -73,7 +74,7 @@ const PERIOD_CONFIG: Record<StrengthPeriod, { interval: string; range: string; l
 
 async function fetchCloses(symbol: string, interval: string, range: string): Promise<number[]> {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&range=${range}`;
-  const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, next: { revalidate: 5 * 60 } });
+  const res = await fetchWithTimeout(url, { headers: { "user-agent": "Mozilla/5.0" }, next: { revalidate: 5 * 60 } });
   if (!res.ok) return [];
   const json = await res.json();
   const closes: (number | null)[] = json?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];

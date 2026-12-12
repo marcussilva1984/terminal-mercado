@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { BROWSER_USER_AGENT } from "@/lib/sources/httpHeaders";
 // Página de detalhe de ativo (B3/Stocks/FII/Cripto) — usa o mesmo fluxo de
 // crumb já validado em yahooAnalyst.ts. Cobertura de analistas existe pra B3
@@ -8,9 +9,9 @@ let cachedCrumb: { crumb: string; cookie: string } | null = null;
 
 async function getCrumb(): Promise<{ crumb: string; cookie: string }> {
   if (cachedCrumb) return cachedCrumb;
-  const cookieRes = await fetch("https://fc.yahoo.com", { headers: { "user-agent": BROWSER_USER_AGENT } });
+  const cookieRes = await fetchWithTimeout("https://fc.yahoo.com", { headers: { "user-agent": BROWSER_USER_AGENT } });
   const cookie = cookieRes.headers.get("set-cookie") ?? "";
-  const crumbRes = await fetch("https://query1.finance.yahoo.com/v1/test/getcrumb", {
+  const crumbRes = await fetchWithTimeout("https://query1.finance.yahoo.com/v1/test/getcrumb", {
     headers: { "user-agent": BROWSER_USER_AGENT, cookie },
   });
   const crumb = await crumbRes.text();
@@ -115,7 +116,7 @@ const RANGE_BY_INTERVAL: Record<ChartInterval, string> = {
 export async function fetchCandles(symbol: string, interval: ChartInterval = "1d"): Promise<CandlePoint[]> {
   const range = RANGE_BY_INTERVAL[interval];
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&range=${range}`;
-  const res = await fetch(url, { headers: { "user-agent": BROWSER_USER_AGENT }, next: { revalidate: 15 * 60 } });
+  const res = await fetchWithTimeout(url, { headers: { "user-agent": BROWSER_USER_AGENT }, next: { revalidate: 15 * 60 } });
   if (!res.ok) return [];
   const json = await res.json();
   const result = json?.chart?.result?.[0];
@@ -153,13 +154,49 @@ export async function fetchCandles(symbol: string, interval: ChartInterval = "1d
     .map((p) => ({ ...p, volume: p.volume ?? 0 }));
 }
 
+export interface CalendarDates {
+  symbol: string;
+  nextEarningsDate: string | null;
+  exDividendDate: string | null;
+}
+
+export async function getCalendarDates(symbols: string[]): Promise<CalendarDates[]> {
+  const session = await getCrumb().catch(() => null);
+  if (!session) return [];
+  const { crumb, cookie } = session;
+  const toIso = (raw: unknown) => (typeof raw === "number" ? new Date(raw * 1000).toISOString().slice(0, 10) : null);
+
+  const results = await Promise.all(
+    symbols.map(async (symbol): Promise<CalendarDates | null> => {
+      try {
+        const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=calendarEvents&crumb=${encodeURIComponent(crumb)}`;
+        const res = await fetchWithTimeout(url, {
+          headers: { "user-agent": BROWSER_USER_AGENT, cookie },
+          next: { revalidate: 30 * 60 },
+        });
+        if (!res.ok) return null;
+        const events = (await res.json())?.quoteSummary?.result?.[0]?.calendarEvents;
+        if (!events) return null;
+        return {
+          symbol,
+          nextEarningsDate: toIso(events.earnings?.earningsDate?.[0]?.raw),
+          exDividendDate: toIso(events.exDividendDate?.raw),
+        };
+      } catch {
+        return null;
+      }
+    })
+  );
+  return results.filter((r): r is CalendarDates => r !== null);
+}
+
 export async function getTickerDetail(symbol: string): Promise<TickerDetail | null> {
   try {
     const { crumb, cookie } = await getCrumb();
     const modules = "summaryDetail,defaultKeyStatistics,financialData,upgradeDowngradeHistory,price,calendarEvents,incomeStatementHistory";
     const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=${modules}&crumb=${encodeURIComponent(crumb)}`;
 
-    const summaryRes = await fetch(url, { headers: { "user-agent": BROWSER_USER_AGENT, cookie }, next: { revalidate: 30 * 60 } });
+    const summaryRes = await fetchWithTimeout(url, { headers: { "user-agent": BROWSER_USER_AGENT, cookie }, next: { revalidate: 30 * 60 } });
 
     if (!summaryRes.ok) return null;
     const json = await summaryRes.json();

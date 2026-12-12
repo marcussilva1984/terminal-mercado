@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 export interface CentralBankRate {
   currency: string;
   name: string;
@@ -13,7 +14,7 @@ export interface CentralBankRate {
 export async function fetchFedRate(): Promise<CentralBankRate> {
   const base = { currency: "USD", name: "Dólar", bank: "Fed", source: "live" as const };
   try {
-    const res = await fetch("https://markets.newyorkfed.org/api/rates/unsecured/effr/last/1.json", {
+    const res = await fetchWithTimeout("https://markets.newyorkfed.org/api/rates/unsecured/effr/last/1.json", {
       next: { revalidate: 3600 },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -30,7 +31,7 @@ export async function fetchECBRate(): Promise<CentralBankRate> {
   try {
     const url =
       "https://data-api.ecb.europa.eu/service/data/FM/B.U2.EUR.4F.KR.DFR.LEV?format=jsondata&lastNObservations=1";
-    const res = await fetch(url, { next: { revalidate: 3600 } });
+    const res = await fetchWithTimeout(url, { next: { revalidate: 3600 } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     const obs = json?.dataSets?.[0]?.series?.["0:0:0:0:0:0:0"]?.observations;
@@ -49,7 +50,7 @@ export async function fetchBOERate(): Promise<CentralBankRate> {
   try {
     const to = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "/");
     const url = `https://www.bankofengland.co.uk/boeapps/database/_iadb-FromShowColumns.asp?csv.x=yes&Datefrom=01/Jan/2024&Dateto=${to}&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y`;
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: { "User-Agent": "Mozilla/5.0" },
       next: { revalidate: 3600 },
     });
@@ -72,7 +73,7 @@ export async function fetchBCBRate(): Promise<CentralBankRate> {
   try {
     const url =
       "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json";
-    const res = await fetch(url, { next: { revalidate: 3600 } });
+    const res = await fetchWithTimeout(url, { next: { revalidate: 3600 } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     const rate = parseFloat(json?.[0]?.valor?.replace(",", "."));

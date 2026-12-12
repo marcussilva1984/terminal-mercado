@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { getZScoreHighlights } from "@/lib/zscoreService";
 import { getRecentAlerts } from "@/lib/db/alertRepo";
 import { getBaseUrl } from "@/lib/baseUrl";
@@ -21,9 +22,9 @@ export async function getConvictionRanking(): Promise<ConvictionEntry[]> {
     getRecentAlerts(24, 100),
     (async () => {
       const symbols = [...B3_WATCHLIST.map((w) => `${w.symbol}.SA`), ...STOCKS_WATCHLIST.map((w) => w.symbol)].join(",");
-      const res = await fetch(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
         next: { revalidate: 120 },
-      });
+      }, 20000);
       const json = await res.json();
       if (!json.available) return [];
       return (json.data as AnalystTarget[]).filter(

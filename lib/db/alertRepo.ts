@@ -1,4 +1,4 @@
-import { and, desc, gte, eq, notInArray, sql } from "drizzle-orm";
+import { and, desc, gte, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { alertLog } from "@/lib/db/schema";
 import type { AlertStatus } from "@/lib/types";
@@ -14,6 +14,18 @@ export async function hasRecentAlert(key: string, hours: number): Promise<boolea
     .where(and(eq(alertLog.key, key), gte(alertLog.triggeredAt, since)))
     .limit(1);
   return rows.length > 0;
+}
+
+// Versão em lote: uma consulta só, em vez de uma ida ao banco por chave.
+export async function getRecentAlertKeys(keys: string[], hours: number): Promise<Set<string>> {
+  if (keys.length === 0) return new Set();
+  const db = getDb();
+  const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+  const rows = await db
+    .selectDistinct({ key: alertLog.key })
+    .from(alertLog)
+    .where(and(inArray(alertLog.key, keys), gte(alertLog.triggeredAt, since)));
+  return new Set(rows.map((r) => r.key));
 }
 
 export async function logAlert(key: string, label: string, kind: string, url?: string): Promise<void> {

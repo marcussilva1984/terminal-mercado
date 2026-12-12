@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 export interface CoinMarket {
   id: string;
   symbol: string;
@@ -16,7 +17,7 @@ const COINGECKO_BASE = "https://api.coingecko.com/api/v3";
 export async function getTopCoinMarkets(perPage = 100): Promise<CoinMarket[]> {
   const url = `${COINGECKO_BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=${perPage}&page=1&price_change_percentage=24h`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     next: { revalidate: 60 },
     headers: { accept: "application/json" },
   });
@@ -35,7 +36,7 @@ export async function getTopCoinMarkets(perPage = 100): Promise<CoinMarket[]> {
 // símbolos curtos tipo "BP" batem em várias moedas) e então o preço via
 // /coins/markets?ids= (mesmo shape do CoinMarket, uma chamada leve).
 export async function getCoinMarketBySymbolFallback(symbol: string): Promise<CoinMarket | null> {
-  const searchRes = await fetch(`${COINGECKO_BASE}/search?query=${encodeURIComponent(symbol)}`, {
+  const searchRes = await fetchWithTimeout(`${COINGECKO_BASE}/search?query=${encodeURIComponent(symbol)}`, {
     next: { revalidate: 6 * 60 * 60 },
     headers: { accept: "application/json" },
   });
@@ -49,10 +50,9 @@ export async function getCoinMarketBySymbolFallback(symbol: string): Promise<Coi
   exactMatches.sort((a, b) => (a.market_cap_rank ?? Infinity) - (b.market_cap_rank ?? Infinity));
   const coinId = exactMatches[0].id;
 
-  const marketRes = await fetch(
+  const marketRes = await fetchWithTimeout(
     `${COINGECKO_BASE}/coins/markets?vs_currency=usd&ids=${coinId}&price_change_percentage=24h`,
-    { next: { revalidate: 60 }, headers: { accept: "application/json" } }
-  );
+    { next: { revalidate: 60 }, headers: { accept: "application/json" } });
   if (!marketRes.ok) return null;
 
   const markets: CoinMarket[] = await marketRes.json();
@@ -69,7 +69,7 @@ export interface CoinHistoryPoint {
 export async function getCoinHistory(coinId: string, days = 90): Promise<CoinHistoryPoint[]> {
   const url = `${COINGECKO_BASE}/coins/${coinId}/market_chart?vs_currency=usd&days=${days}&interval=daily`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     next: { revalidate: 6 * 60 * 60 },
     headers: { accept: "application/json" },
   });
@@ -107,7 +107,7 @@ export interface TrendingCoin {
 export async function getTrendingCoins(): Promise<TrendingCoin[]> {
   const url = `${COINGECKO_BASE}/search/trending`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     next: { revalidate: 10 * 60 },
     headers: { accept: "application/json" },
   });
@@ -150,7 +150,7 @@ const MIN_CATEGORY_MARKET_CAP = 5_000_000_000; // filtra categorias minúsculas/
 export async function getCoinCategories(): Promise<CoinCategory[]> {
   const url = `${COINGECKO_BASE}/coins/categories?order=market_cap_desc`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     next: { revalidate: 15 * 60 },
     headers: { accept: "application/json" },
   });

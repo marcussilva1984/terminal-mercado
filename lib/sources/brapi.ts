@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 export interface BrapiHistoricalPoint {
   date: string; // YYYY-MM-DD
   close: number;
@@ -13,7 +14,7 @@ export async function getBrapiHistory(symbol: string, range = "3mo"): Promise<Br
   url.searchParams.set("interval", "1d");
   if (token) url.searchParams.set("token", token);
 
-  const res = await fetch(url.toString(), { next: { revalidate: 6 * 60 * 60 } });
+  const res = await fetchWithTimeout(url.toString(), { next: { revalidate: 6 * 60 * 60 } }, 20000);
   if (!res.ok) throw new Error(`brapi.dev respondeu ${res.status} para ${symbol}`);
 
   const json = await res.json();
@@ -71,7 +72,7 @@ export async function getBrapiRanking(
   url.searchParams.set("limit", "200");
   if (token) url.searchParams.set("token", token);
 
-  const res = await fetch(url.toString(), { next: { revalidate: 5 * 60 } });
+  const res = await fetchWithTimeout(url.toString(), { next: { revalidate: 5 * 60 } }, 20000);
   if (!res.ok) throw new Error(`brapi.dev respondeu ${res.status} para ranking`);
 
   const json = await res.json();
@@ -119,7 +120,7 @@ export async function getB3SectorGroups(): Promise<B3SectorGroup[]> {
   url.searchParams.set("limit", "300");
   if (token) url.searchParams.set("token", token);
 
-  const res = await fetch(url.toString(), { next: { revalidate: 15 * 60 } });
+  const res = await fetchWithTimeout(url.toString(), { next: { revalidate: 15 * 60 } }, 20000);
   if (!res.ok) throw new Error(`brapi.dev respondeu ${res.status} para setores B3`);
 
   const json = await res.json();
@@ -168,7 +169,7 @@ export async function getFiiSectorPerformance(): Promise<FiiSectorPerformance[]>
   url.searchParams.set("limit", "200");
   if (token) url.searchParams.set("token", token);
 
-  const res = await fetch(url.toString(), { next: { revalidate: 15 * 60 } });
+  const res = await fetchWithTimeout(url.toString(), { next: { revalidate: 15 * 60 } }, 20000);
   if (!res.ok) throw new Error(`brapi.dev respondeu ${res.status} para setores de FII`);
 
   const json = await res.json();

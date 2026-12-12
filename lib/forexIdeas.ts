@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { BROWSER_USER_AGENT } from "@/lib/sources/httpHeaders";
 import { getPolicyRates, ratesToMap, type PolicyRate } from "@/lib/forexRates";
 import { getCotPositions, type CotPosition } from "@/lib/sources/cot";
@@ -102,7 +103,7 @@ export interface DailyBar {
 export async function fetchDailyBars(symbol: string): Promise<DailyBar[]> {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=3mo`;
   try {
-    const res = await fetch(url, { headers: { "user-agent": BROWSER_USER_AGENT }, next: { revalidate: 3600 } });
+    const res = await fetchWithTimeout(url, { headers: { "user-agent": BROWSER_USER_AGENT }, next: { revalidate: 3600 } });
     if (!res.ok) return [];
     const json = await res.json();
     const result = json?.chart?.result?.[0];
@@ -129,7 +130,7 @@ export async function fetchDailyBars(symbol: string): Promise<DailyBar[]> {
 async function fetchQuote(symbol: string): Promise<{ price: number; changePct: number } | null> {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`;
   try {
-    const res = await fetch(url, { headers: { "user-agent": BROWSER_USER_AGENT }, next: { revalidate: 300 } });
+    const res = await fetchWithTimeout(url, { headers: { "user-agent": BROWSER_USER_AGENT }, next: { revalidate: 300 } });
     if (!res.ok) return null;
     const json = await res.json();
     const meta = json?.chart?.result?.[0]?.meta;

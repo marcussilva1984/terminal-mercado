@@ -1,4 +1,4 @@
-import { pgTable, serial, text, real, date, timestamp, uniqueIndex, unique, jsonb, doublePrecision } from "drizzle-orm/pg-core";
+import { pgTable, index, serial, text, real, date, timestamp, uniqueIndex, unique, jsonb, doublePrecision } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 export const watchlistItems = pgTable(
@@ -54,7 +54,7 @@ export const alertLog = pgTable("alert_log", {
   kind: text("kind").notNull(), // 'fluxo' | 'zscore' | 'watchlist' | 'preco' | 'noticia' | 'fato_relevante'
   url: text("url"), // link pra fonte original (notícia, documento CVM etc.), quando existir
   triggeredAt: timestamp("triggered_at").notNull().defaultNow(),
-});
+}, (t) => [index("alert_log_key_triggered_at_idx").on(t.key, t.triggeredAt.desc())]);
 
 export const priceAlerts = pgTable("price_alerts", {
   id: serial("id").primaryKey(),

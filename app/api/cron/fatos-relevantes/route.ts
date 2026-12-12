@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cronAuth";
 import { hasDatabase } from "@/lib/db/client";
-import { hasRecentAlert, logAlert, hasAnyAlertWithKeyPrefix } from "@/lib/db/alertRepo";
+import { getRecentAlertKeys, logAlert, hasAnyAlertWithKeyPrefix } from "@/lib/db/alertRepo";
 import { getB3FatosRelevantes } from "@/lib/sources/b3Plantao";
 import { sendTelegramMessage, hasTelegramConfig, escapeHtml } from "@/lib/sources/telegram";
 import { B3_WATCHLIST, FII_WATCHLIST } from "@/lib/watchlist";
@@ -62,10 +62,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ sent: true, count: 0, bootstrapped: fatos.length });
   }
 
+  const seen = await getRecentAlertKeys(fatos.map((f) => `${KEY_PREFIX}${f.id}`), 24 * 30);
   let sent = 0;
   for (const f of fatos) {
     const key = `${KEY_PREFIX}${f.id}`;
-    if (await hasRecentAlert(key, 24 * 30)) continue;
+    if (seen.has(key)) continue;
 
     const hora = f.dateTime.slice(11, 16);
     const inWatchlist = isInWatchlist(f.company, watchlistSymbols);

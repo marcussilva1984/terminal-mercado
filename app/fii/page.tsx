@@ -1,3 +1,5 @@
+import { fetchB3CalendarDates } from "@/lib/calendarDates";
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { unstable_cache } from "next/cache";
 import { Panel } from "@/components/Panel";
 import { StatCard } from "@/components/StatCard";
@@ -29,9 +31,9 @@ async function getFiiAnalystTargets(): Promise<AnalystTarget[]> {
   try {
     const watchlist = FII_WATCHLIST;
     const symbols = watchlist.map((w) => `${w.symbol}.SA`).join(",");
-    const res = await fetch(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
+    const res = await fetchWithTimeout(`${getBaseUrl()}/api/analyst-targets?symbols=${encodeURIComponent(symbols)}`, {
       next: { revalidate: 60 * 60 },
-    });
+    }, 20000);
     const json = await res.json();
     if (!json.available) return [];
     return json.data as AnalystTarget[];
@@ -48,22 +50,11 @@ interface UpcomingDividend {
 
 async function getUpcomingDividends(): Promise<UpcomingDividend[]> {
   const watchlist = hasDatabase() ? await getWatchlist("fii") : FII_WATCHLIST.map((w, i) => ({ ...w, id: i }));
-  const results = await Promise.all(
-    watchlist.map(async (w) => {
-      try {
-        const res = await fetch(`${getBaseUrl()}/api/ticker-detail?symbol=${encodeURIComponent(`${w.symbol}.SA`)}`, {
-          next: { revalidate: 120 },
-        });
-        const json = await res.json();
-        if (json.available && json.data.exDividendDate) {
-          return { symbol: w.symbol, label: w.label, exDividendDate: json.data.exDividendDate as string };
-        }
-      } catch {
-        // fonte indisponível para este fundo — segue pros demais
-      }
-      return null;
-    })
-  );
+  const dates = await fetchB3CalendarDates(watchlist.map((w) => w.symbol));
+  const results = watchlist.map((w) => {
+    const exDividendDate = dates.get(w.symbol)?.exDividendDate;
+    return exDividendDate ? { symbol: w.symbol, label: w.label, exDividendDate } : null;
+  });
   const today = new Date().toISOString().slice(0, 10);
   return results
     .filter((r): r is UpcomingDividend => r !== null && r.exDividendDate >= today)
