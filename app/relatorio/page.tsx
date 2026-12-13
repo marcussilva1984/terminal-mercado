@@ -6,6 +6,7 @@ import { getRecentAlerts } from "@/lib/db/alertRepo";
 import { buildB3Insights } from "@/lib/insights";
 import { formatPct, formatBRLCompact } from "@/lib/format";
 import { PrintButton } from "@/components/PrintButton";
+import { RelatorioOportunidadesSections } from "@/components/RelatorioOportunidadesSections";
 import type { RankingItem } from "@/lib/types";
 
 export const revalidate = 240;
@@ -147,6 +148,8 @@ export default async function RelatorioPage() {
           </ul>
         </section>
       )}
+
+      <RelatorioOportunidadesSections />
 
       <p className="mt-8 border-t border-gray-300 pt-3 text-xs text-gray-500">
         Gerado automaticamente pelo Terminal de Mercado — dados de fontes públicas gratuitas (Yahoo

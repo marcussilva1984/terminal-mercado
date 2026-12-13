@@ -17,7 +17,7 @@ const CATEGORIES: { value: string; label: string }[] = [
 const PERIODS: { value: number | null; label: string }[] = [
   { value: 24, label: "1 dia" },
   { value: 24 * 7, label: "1 semana" },
-  { value: null, label: "1 mês" },
+  { value: null, label: "Tudo" },
 ];
 
 export function NewsBoard({

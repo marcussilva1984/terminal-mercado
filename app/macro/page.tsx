@@ -8,6 +8,8 @@ import { getUSYieldCurve } from "@/lib/forexService";
 import { formatNumber } from "@/lib/format";
 import { getPolicyRates } from "@/lib/forexRates";
 import { ForexRatesTable } from "@/components/ForexRatesTable";
+import { FedAgenda } from "@/components/FedAgenda";
+import { getFedSpeakerAgenda } from "@/lib/sources/fedCalendar";
 import {
   getWeeklyCalendar,
   filterHighSignal,
@@ -20,16 +22,18 @@ export const dynamic = "force-dynamic";
 const getCachedYields = unstable_cache(() => getUSYieldCurve(), ["macro-yields"], { revalidate: 5 * 60 });
 const getCachedCalendar = unstable_cache(() => getWeeklyCalendar(), ["macro-calendar"], { revalidate: 60 * 60 });
 const getCachedMacroNews = unstable_cache(() => getNews("macro", 40), ["macro-news"], { revalidate: 5 * 60 });
+const getCachedFed = unstable_cache(() => getFedSpeakerAgenda(14), ["macro-fed-agenda"], { revalidate: 60 * 60 });
 const getCachedPolicyRates = unstable_cache(() => getPolicyRates(), ["macro-policy-rates"], { revalidate: 60 * 60 });
 
 export default async function MacroPage() {
   const now = new Date().toISOString();
 
-  const [yieldsResult, calendarResult, macroNews, policyRates] = await Promise.all([
+  const [yieldsResult, calendarResult, macroNews, policyRates, fedAgenda] = await Promise.all([
     getCachedYields().catch(() => null),
     getCachedCalendar().catch(() => null),
     getCachedMacroNews(),
     getCachedPolicyRates().catch(() => []),
+    getCachedFed().catch(() => null),
   ]);
 
   const rateDecisions = calendarResult
@@ -67,6 +71,16 @@ export default async function MacroPage() {
           </p>
         </Panel>
       )}
+
+      <Panel title="Agenda do Fed — quem fala e a tendência sobre juros" updatedAt={now}>
+        <FedAgenda events={fedAgenda} />
+        <p className="mt-3 text-xs text-text-muted">
+          Fonte: calendário oficial do Federal Reserve, horário de Brasília. Só a diretoria do Fed
+          (presidente, vices e governadores); os presidentes dos Feds regionais não estão nessa
+          fonte. A tendência (hawkish/dovish) é a reputação de cada um pelos votos e discursos
+          recentes, não a leitura da fala do dia, e pode mudar.
+        </p>
+      </Panel>
 
       <Panel title="Juros dos bancos centrais (G8)" updatedAt={now}>
         <ForexRatesTable rates={policyRates} hideTitle />

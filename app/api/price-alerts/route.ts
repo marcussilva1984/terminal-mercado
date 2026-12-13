@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { addPriceAlert, getActivePriceAlerts, removePriceAlert } from "@/lib/db/portfolioRepo";
 import { hasDatabase } from "@/lib/db/client";
+import { getCurrentPrice } from "@/lib/priceLookup";
+import type { PriceAlertDirection } from "@/lib/db/portfolioRepo";
+
+const DIRECTIONS: PriceAlertDirection[] = ["above", "below", "rise_pct", "drop_pct", "step"];
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +21,24 @@ export async function POST(req: Request) {
   if (!symbol || !assetClass || !direction || !targetPrice) {
     return NextResponse.json({ error: "campos obrigatórios faltando" }, { status: 400 });
   }
+  const dir: PriceAlertDirection = DIRECTIONS.includes(direction) ? direction : "below";
+  const sym = String(symbol).toUpperCase().trim();
+  const target = Number(targetPrice);
+  if (!(target > 0)) return NextResponse.json({ error: "valor inválido" }, { status: 400 });
+  // "A cada X": precisa do preço de partida, senão não sabe de onde contar.
+  let refPrice: number | null = null;
+  if (dir === "step") {
+    const p = await getCurrentPrice(sym, String(assetClass)).catch(() => null);
+    if (!p) return NextResponse.json({ error: "não achei o preço atual desse ativo" }, { status: 400 });
+    refPrice = p.price;
+  }
   await addPriceAlert({
-    symbol: String(symbol).toUpperCase().trim(),
+    symbol: sym,
     assetClass: String(assetClass),
     label: String(label || symbol).trim(),
-    direction: direction === "above" ? "above" : "below",
-    targetPrice: Number(targetPrice),
+    direction: dir,
+    targetPrice: target,
+    refPrice,
   });
   return NextResponse.json({ ok: true });
 }

@@ -61,9 +61,12 @@ export interface PriceAlertInput {
   symbol: string;
   assetClass: string;
   label: string;
-  direction: "above" | "below";
+  direction: PriceAlertDirection;
   targetPrice: number;
+  refPrice?: number | null;
 }
+
+export type PriceAlertDirection = "above" | "below" | "rise_pct" | "drop_pct" | "step";
 
 export async function getActivePriceAlerts() {
   const db = getDb();
@@ -78,6 +81,11 @@ export async function addPriceAlert(input: PriceAlertInput) {
 export async function removePriceAlert(id: number) {
   const db = getDb();
   await db.delete(priceAlerts).where(eq(priceAlerts.id, id));
+}
+
+export async function setPriceAlertRef(id: number, refPrice: number) {
+  const db = getDb();
+  await db.update(priceAlerts).set({ refPrice }).where(eq(priceAlerts.id, id));
 }
 
 export async function markPriceAlertTriggered(id: number) {

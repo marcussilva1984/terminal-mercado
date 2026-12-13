@@ -1,4 +1,4 @@
-import { and, desc, gte, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, gte, eq, inArray, notInArray, sql, notLike } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { alertLog } from "@/lib/db/schema";
 import type { AlertStatus } from "@/lib/types";
@@ -94,6 +94,7 @@ export async function getRecentAlerts(
       and(
         gte(alertLog.triggeredAt, since),
         notInArray(alertLog.key, INTERNAL_KEYS),
+        notLike(alertLog.key, "daily-summary:%"),
         ...(opts?.excludeKinds ? [notInArray(alertLog.kind, opts.excludeKinds)] : [])
       )
     )

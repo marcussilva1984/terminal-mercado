@@ -7,8 +7,9 @@ interface PriceAlert {
   symbol: string;
   assetClass: string;
   label: string;
-  direction: "above" | "below";
+  direction: Direction;
   targetPrice: number;
+  refPrice?: number | null;
   createdAt: string;
 }
 
@@ -18,6 +19,16 @@ interface LivePrice {
   changePct: number | null;
   currency: string | null;
 }
+
+type Direction = "above" | "below" | "rise_pct" | "drop_pct" | "step";
+
+const CONDITIONS: { value: Direction; label: string; field: string; placeholder: string; tag: string }[] = [
+  { value: "above", label: "Preço acima de", field: "Preço-alvo", placeholder: "50000", tag: "▲ acima de" },
+  { value: "below", label: "Preço abaixo de", field: "Preço-alvo", placeholder: "50000", tag: "▼ abaixo de" },
+  { value: "drop_pct", label: "Cair X% no dia", field: "Queda em %", placeholder: "5", tag: "▼ cair" },
+  { value: "rise_pct", label: "Subir X% no dia", field: "Alta em %", placeholder: "5", tag: "▲ subir" },
+  { value: "step", label: "A cada X de movimento", field: "De quanto em quanto", placeholder: "1000", tag: "↕ a cada" },
+];
 
 const ASSET_CLASSES = [
   { value: "cripto", label: "Cripto" },
@@ -32,7 +43,7 @@ export function PriceAlertForm() {
   const [livePrices, setLivePrices] = useState<LivePrice[]>([]);
   const [symbol, setSymbol] = useState("");
   const [assetClass, setAssetClass] = useState("cripto");
-  const [direction, setDirection] = useState<"above" | "below">("above");
+  const [direction, setDirection] = useState<Direction>("above");
   const [targetPrice, setTargetPrice] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -66,7 +77,8 @@ export function PriceAlertForm() {
       setTargetPrice("");
       await load();
     } else {
-      setError("Erro ao salvar alerta.");
+      const j = await res.json().catch(() => null);
+      setError(j?.error ? `Erro: ${j.error}` : "Erro ao salvar alerta.");
     }
     setSaving(false);
   }
@@ -79,6 +91,8 @@ export function PriceAlertForm() {
     });
     setAlerts((prev) => prev.filter((a) => a.id !== id));
   }
+
+  const cond = CONDITIONS.find((c) => c.value === direction)!;
 
   return (
     <div className="flex flex-col gap-4">
@@ -111,21 +125,22 @@ export function PriceAlertForm() {
           <label className="text-xs text-text-muted">Condição</label>
           <select
             value={direction}
-            onChange={(e) => setDirection(e.target.value as "above" | "below")}
+            onChange={(e) => setDirection(e.target.value as Direction)}
             className="rounded border border-border bg-panel px-3 py-1.5 text-sm text-text focus:border-gold focus:outline-none"
           >
-            <option value="above">Acima de</option>
-            <option value="below">Abaixo de</option>
+            {CONDITIONS.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
           </select>
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-text-muted">Preço-alvo</label>
+          <label className="text-xs text-text-muted">{cond.field}</label>
           <input
             type="number"
             value={targetPrice}
             onChange={(e) => setTargetPrice(e.target.value)}
-            placeholder="50000"
+            placeholder={cond.placeholder}
             step="any"
             required
             className="rounded border border-border bg-panel px-3 py-1.5 text-sm text-text placeholder:text-text-muted focus:border-gold focus:outline-none w-32"
@@ -144,7 +159,9 @@ export function PriceAlertForm() {
       {error && <p className="text-xs text-red-400">{error}</p>}
 
       <p className="text-xs text-text-muted">
-        Quando o preço atingir o valor, você recebe <strong>uma</strong> mensagem no Telegram e o alerta se desativa automaticamente.
+        Confere a cada 5 minutos. <b>Preço acima/abaixo</b>: uma mensagem só e o alerta se desliga.{" "}
+        <b>Cair/subir X%</b>: no máximo um aviso por dia (cripto conta as últimas 24h) e continua ligado.{" "}
+        <b>A cada X</b>: avisa toda vez que o preço andar X (pra cima ou pra baixo) desde o último aviso.
       </p>
 
       {alerts.length > 0 && (
@@ -168,11 +185,13 @@ export function PriceAlertForm() {
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="font-medium text-sm text-text">{alert.symbol}</span>
                   <span className="text-xs text-text-muted">{ASSET_CLASSES.find((a) => a.value === alert.assetClass)?.label ?? alert.assetClass}</span>
-                  <span className={`text-xs font-medium ${alert.direction === "above" ? "text-green-400" : "text-red-400"}`}>
-                    {alert.direction === "above" ? "▲ acima de" : "▼ abaixo de"}
+                  <span className={`text-xs font-medium ${alert.direction === "above" || alert.direction === "rise_pct" ? "text-green-400" : alert.direction === "step" ? "text-gold-bright" : "text-red-400"}`}>
+                    {CONDITIONS.find((c) => c.value === alert.direction)?.tag ?? alert.direction}
                   </span>
                   <span className="text-sm text-text">
-                    {fmtPrice(alert.targetPrice)}
+                    {alert.direction === "rise_pct" || alert.direction === "drop_pct"
+                      ? `${alert.targetPrice}% no dia`
+                      : fmtPrice(alert.targetPrice)}
                   </span>
                   {live?.price != null ? (
                     <span className="text-xs text-text-muted">
