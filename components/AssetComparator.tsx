@@ -66,16 +66,28 @@ export function AssetComparator() {
     if (activeSlots.length < 2) return;
 
     setLoading(true);
+    const fetchOne = async (yahooSymbol: string) => {
+      const res = await fetch(`/api/ticker-detail?symbol=${encodeURIComponent(yahooSymbol)}`, { cache: "no-store" });
+      return res.json();
+    };
     const fetched = await Promise.all(
       activeSlots.map(async (slot) => {
-        const yahooSymbol = toYahooSymbol(slot.symbol.trim().toUpperCase(), slot.assetClass);
-        const currency: "BRL" | "USD" = slot.assetClass === "b3" || slot.assetClass === "fii" ? "BRL" : "USD";
+        const sym = slot.symbol.trim().toUpperCase();
+        const yahooSymbol = toYahooSymbol(sym, slot.assetClass);
         try {
-          const res = await fetch(`/api/ticker-detail?symbol=${encodeURIComponent(yahooSymbol)}`, { cache: "no-store" });
-          const json = await res.json();
-          return { slot: { ...slot, symbol: slot.symbol.trim().toUpperCase() }, currency, data: json.available ? json.data : null, error: json.error };
+          let json = await fetchOne(yahooSymbol);
+          // Se marcou "Ação B3" mas não achou, tenta como ação dos EUA (ex.: CRCL, MSTR).
+          if (!json.available && slot.assetClass === "b3") {
+            const us = await fetchOne(sym);
+            if (us.available) {
+              return { slot: { ...slot, symbol: sym, assetClass: "stocks" }, currency: "USD" as const, data: us.data, error: us.error };
+            }
+          }
+          const currency: "BRL" | "USD" = slot.assetClass === "b3" || slot.assetClass === "fii" ? "BRL" : "USD";
+          return { slot: { ...slot, symbol: sym }, currency, data: json.available ? json.data : null, error: json.error };
         } catch (err) {
-          return { slot: { ...slot, symbol: slot.symbol.trim().toUpperCase() }, currency, data: null, error: err instanceof Error ? err.message : "Falha" };
+          const currency: "BRL" | "USD" = slot.assetClass === "b3" || slot.assetClass === "fii" ? "BRL" : "USD";
+          return { slot: { ...slot, symbol: sym }, currency, data: null, error: err instanceof Error ? err.message : "Falha" };
         }
       })
     );
