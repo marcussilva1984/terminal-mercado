@@ -58,6 +58,10 @@ const KIND: Record<string, FedSpeakerEvent["kind"]> = {
 };
 
 export async function getFedSpeakerAgenda(daysAhead = 14): Promise<FedSpeakerEvent[]> {
+  return (await getFedSpeakerAgendaFull(daysAhead)).events;
+}
+
+export async function getFedSpeakerAgendaFull(daysAhead = 14): Promise<{ events: FedSpeakerEvent[]; publishedUntil: string | null }> {
   const res = await fetchWithTimeout("https://www.federalreserve.gov/json/calendar.json", {
     headers: { "User-Agent": "Mozilla/5.0" },
     next: { revalidate: 3 * 3600 },
@@ -98,5 +102,19 @@ export async function getFedSpeakerAgenda(daysAhead = 14): Promise<FedSpeakerEve
       stance: isPerson ? stanceFor(who) : "sem classificação",
     });
   }
-  return out.sort((a, b) => a.whenISO.localeCompare(b.whenISO));
+  return { events: out.sort((a, b) => a.whenISO.localeCompare(b.whenISO)), publishedUntil: publishedUntil(events) };
+}
+
+// Data da última fala publicada no calendário do Fed (qualquer data futura
+// conhecida), pra mostrar até quando a agenda oficial está preenchida.
+export function publishedUntil(events: Record<string, string>[]): string | null {
+  let max = "";
+  for (const e of events) {
+    if (!e.type || !e.month || !e.days) continue;
+    if (e.type !== "Speeches" && e.type !== "Testimony") continue;
+    const day = e.days.split(/[-,]/).pop()!.trim().padStart(2, "0");
+    const d = `${e.month}-${day}`;
+    if (d > max) max = d;
+  }
+  return max || null;
 }

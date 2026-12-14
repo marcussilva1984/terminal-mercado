@@ -9,7 +9,7 @@ import { formatNumber } from "@/lib/format";
 import { getPolicyRates } from "@/lib/forexRates";
 import { ForexRatesTable } from "@/components/ForexRatesTable";
 import { FedAgenda } from "@/components/FedAgenda";
-import { getFedSpeakerAgenda } from "@/lib/sources/fedCalendar";
+import { getFedSpeakerAgendaFull } from "@/lib/sources/fedCalendar";
 import {
   getWeeklyCalendar,
   filterHighSignal,
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 const getCachedYields = unstable_cache(() => getUSYieldCurve(), ["macro-yields"], { revalidate: 5 * 60 });
 const getCachedCalendar = unstable_cache(() => getWeeklyCalendar(), ["macro-calendar"], { revalidate: 60 * 60 });
 const getCachedMacroNews = unstable_cache(() => getNews("macro", 40), ["macro-news"], { revalidate: 5 * 60 });
-const getCachedFed = unstable_cache(() => getFedSpeakerAgenda(14), ["macro-fed-agenda"], { revalidate: 60 * 60 });
+const getCachedFed = unstable_cache(() => getFedSpeakerAgendaFull(14), ["macro-fed-agenda"], { revalidate: 60 * 60 });
 const getCachedPolicyRates = unstable_cache(() => getPolicyRates(), ["macro-policy-rates"], { revalidate: 60 * 60 });
 
 export default async function MacroPage() {
@@ -73,7 +73,12 @@ export default async function MacroPage() {
       )}
 
       <Panel title="Agenda do Fed — quem fala e a tendência sobre juros" updatedAt={now}>
-        <FedAgenda events={fedAgenda} />
+        <FedAgenda events={fedAgenda?.events ?? null} />
+        {fedAgenda?.publishedUntil && (
+          <p className="mt-2 text-xs text-text-muted">
+            Agenda oficial do Fed preenchida até {fedAgenda.publishedUntil.split("-").reverse().join("/")}. Falas depois dessa data ainda não foram marcadas pelo Fed.
+          </p>
+        )}
         <p className="mt-3 text-xs text-text-muted">
           Fonte: calendário oficial do Federal Reserve, horário de Brasília. Só a diretoria do Fed
           (presidente, vices e governadores); os presidentes dos Feds regionais não estão nessa
