@@ -10,6 +10,7 @@ import { getPolicyRates } from "@/lib/forexRates";
 import { ForexRatesTable } from "@/components/ForexRatesTable";
 import { FedAgenda } from "@/components/FedAgenda";
 import { getFedSpeakerAgendaFull } from "@/lib/sources/fedCalendar";
+import { getFedSpeechTones } from "@/lib/sources/fedSpeechTone";
 import {
   getWeeklyCalendar,
   filterHighSignal,
@@ -23,17 +24,19 @@ const getCachedYields = unstable_cache(() => getUSYieldCurve(), ["macro-yields"]
 const getCachedCalendar = unstable_cache(() => getWeeklyCalendar(), ["macro-calendar"], { revalidate: 60 * 60 });
 const getCachedMacroNews = unstable_cache(() => getNews("macro", 40), ["macro-news"], { revalidate: 5 * 60 });
 const getCachedFed = unstable_cache(() => getFedSpeakerAgendaFull(14), ["macro-fed-agenda"], { revalidate: 60 * 60 });
+const getCachedFedTones = unstable_cache(() => getFedSpeechTones(2), ["macro-fed-tones"], { revalidate: 6 * 60 * 60 });
 const getCachedPolicyRates = unstable_cache(() => getPolicyRates(), ["macro-policy-rates"], { revalidate: 60 * 60 });
 
 export default async function MacroPage() {
   const now = new Date().toISOString();
 
-  const [yieldsResult, calendarResult, macroNews, policyRates, fedAgenda] = await Promise.all([
+  const [yieldsResult, calendarResult, macroNews, policyRates, fedAgenda, fedTones] = await Promise.all([
     getCachedYields().catch(() => null),
     getCachedCalendar().catch(() => null),
     getCachedMacroNews(),
     getCachedPolicyRates().catch(() => []),
     getCachedFed().catch(() => null),
+    getCachedFedTones().catch(() => null),
   ]);
 
   const rateDecisions = calendarResult
@@ -73,7 +76,7 @@ export default async function MacroPage() {
       )}
 
       <Panel title="Agenda do Fed — quem fala e a tendência sobre juros" updatedAt={now}>
-        <FedAgenda events={fedAgenda?.events ?? null} />
+        <FedAgenda events={fedAgenda?.events ?? null} tones={fedTones} />
         {fedAgenda?.publishedUntil && (
           <p className="mt-2 text-xs text-text-muted">
             Agenda oficial do Fed preenchida até {fedAgenda.publishedUntil.split("-").reverse().join("/")}. Falas depois dessa data ainda não foram marcadas pelo Fed.
@@ -82,8 +85,10 @@ export default async function MacroPage() {
         <p className="mt-3 text-xs text-text-muted">
           Fonte: calendário oficial do Federal Reserve, horário de Brasília. Só a diretoria do Fed
           (presidente, vices e governadores); os presidentes dos Feds regionais não estão nessa
-          fonte. A tendência (hawkish/dovish) é a reputação de cada um pelos votos e discursos
-          recentes, não a leitura da fala do dia, e pode mudar.
+          fonte. O tom (hawkish/dovish) vem de uma leitura automática das últimas 2 falas de cada
+          um sobre economia: conta expressões típicas de juros altos e de cortes. É só uma pista
+          (sem leitura de contexto), então confira no link da fala. Quando não há fala recente
+          sobre economia, aparece a reputação histórica, marcada como &quot;histórico&quot;.
         </p>
       </Panel>
 
