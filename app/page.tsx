@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Panel } from "@/components/Panel";
+import { DayBriefing } from "@/components/DayBriefing";
 import { StatCard } from "@/components/StatCard";
 import { FlowSemaphore } from "@/components/FlowSemaphore";
 import { ZScoreHighlightList } from "@/components/ZScoreHighlightList";
@@ -80,6 +82,10 @@ export default async function HomePage() {
           ))}
         </div>
       )}
+
+      <Suspense fallback={<Panel title="Fique atento hoje"><p className="text-sm text-text-muted">Montando o briefing do dia...</p></Panel>}>
+        <DayBriefing />
+      </Suspense>
 
       {dailyHighlights.length > 0 && (
         <Panel title="Destaques do Dia" updatedAt={now} accent="lime">

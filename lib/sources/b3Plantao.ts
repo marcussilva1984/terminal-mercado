@@ -18,8 +18,8 @@ function brDate(offsetDays: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export async function getB3FatosRelevantes(): Promise<B3Comunicado[]> {
-  const url = `${BASE}/ListarTitulosNoticias?agencia=18&palavra=&dataInicial=${brDate(-1)}&dataFinal=${brDate(0)}`;
+export async function getB3FatosRelevantes(daysBack = 1): Promise<B3Comunicado[]> {
+  const url = `${BASE}/ListarTitulosNoticias?agencia=18&palavra=&dataInicial=${brDate(-daysBack)}&dataFinal=${brDate(0)}`;
   const res = await fetch(url, {
     headers: { "user-agent": BROWSER_USER_AGENT },
     cache: "no-store",
