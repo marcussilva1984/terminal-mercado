@@ -160,7 +160,7 @@ export async function getDayBriefing(now = new Date()): Promise<DayBriefing> {
         group,
         tag: moveTag(r.changePct, MOVE[group]),
         symbol: r.symbol,
-        text: `${formatPct(r.changePct)}${suffix}${shortName(r.name)}`,
+        text: `${formatPct(r.changePct)}${suffix}${shortName(r.name, r.symbol)}`,
         tone: r.changePct < 0 ? "down" : "up",
         mine: isMine,
         href: link(group, r.symbol),
@@ -361,9 +361,9 @@ const TAG_ORDER: Record<string, number> = {
 };
 
 // Nome legal de fundo é enorme; nesses casos o código basta.
-function shortName(name: string): string {
+function shortName(name: string, symbol: string): string {
   const clean = name.replace(/\b(S\.?\/?A\.?|Inc\.?|Corp(oration)?\.?|Ltd\.?|Holdings?|PARTICIPA[CÇ][OÕ]ES)(?=\s|$|,)/gi, "").replace(/[\s,.]+$/, "").trim();
-  return clean && clean.length <= 32 ? ` · ${clean}` : "";
+  return clean && clean.length <= 32 && clean.toUpperCase() !== symbol.toUpperCase() ? ` · ${clean}` : "";
 }
 
 function br(iso: string): string {
