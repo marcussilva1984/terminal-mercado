@@ -3,18 +3,19 @@ import { hasDatabase } from "@/lib/db/client";
 import { getWatchlist } from "@/lib/db/watchlistRepo";
 import { getClosesForClass } from "@/lib/db/priceSeriesRepo";
 import { getBrapiRanking, type BrapiListItem } from "@/lib/sources/brapi";
-import { getYahooScreener, type YahooScreenerItem } from "@/lib/sources/yahoo";
+import { getYahooQuotes, getYahooScreener, type YahooScreenerItem } from "@/lib/sources/yahoo";
 import { getTopCoinMarkets } from "@/lib/sources/coingecko";
 import { getB3FatosRelevantes } from "@/lib/sources/b3Plantao";
 import { getProventosAgenda, type Provento } from "@/lib/sources/proventosAgenda";
 import { getTokenUnlocks } from "@/lib/sources/unlocks";
 import { getWeeklyCalendar } from "@/lib/sources/economicCalendar";
 import { getFedSpeakerAgendaFull } from "@/lib/sources/fedCalendar";
+import { getTickerNews, pickReason } from "@/lib/sources/tickerNews";
 import { NEXT_MEETINGS } from "@/lib/sources/centralBankMeetings";
 import type { CalendarDates } from "@/lib/sources/yahooTickerDetail";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { getBaseUrl } from "@/lib/baseUrl";
-import { formatNumber, formatPct, formatTime, formatUSDCompact } from "@/lib/format";
+import { formatCompact, formatNumber, formatPct, formatTime, formatUSDCompact } from "@/lib/format";
 import { addDays, dayIn, isTradingDay, nextTradingDay, prevTradingDay, sessionStarted } from "@/lib/tradingDays";
 
 export type BriefGroup = "acoes" | "fii" | "stocks" | "cripto" | "macro";
@@ -27,6 +28,10 @@ export interface BriefItem {
   tone: "up" | "down" | "neutral";
   mine: boolean; // está na watchlist
   href?: string;
+  name?: string;
+  hour?: string; // HH:mm do fato relevante
+  changePct?: number; // só em altas e quedas
+  reason?: { text: string; href: string };
 }
 
 export interface DayBriefing {
@@ -73,7 +78,7 @@ async function fetchEarnings(symbols: string[]): Promise<CalendarDates[]> {
   if (!json.available) throw new Error("Datas do Yahoo indisponíveis");
   return json.data;
 }
-const getEarnings = unstable_cache(fetchEarnings, ["briefing-earnings"], { revalidate: 6 * 60 * 60 });
+const getEarnings = unstable_cache(fetchEarnings, ["briefing-earnings-v2"], { revalidate: 6 * 60 * 60 });
 const getCachedCloses = unstable_cache(
   async (cls: string) => [...(await getClosesForClass(cls, 12))].map(([s, c]) => [s, c.map((p) => [p.date, p.closePrice] as const)] as const),
   ["briefing-closes"],
@@ -130,6 +135,35 @@ export async function getDayBriefing(now = new Date()): Promise<DayBriefing> {
       hasDatabase() ? safe("Histórico da watchlist", Promise.all(groups.map((g) => getCachedCloses(CLASS[g])))) : null,
     ]);
 
+  // Possível motivo de cada movimento: manchete que cita o ativo, balanço ou
+  // fato relevante do período. Só nos primeiros de cada grupo, que é o que aparece.
+  const explain = async (items: BriefItem[], past: boolean) => {
+    const seen: Record<string, number> = {};
+    const targets = items.filter((x) => x.changePct !== undefined && x.symbol && (seen[x.group] = (seen[x.group] ?? 0) + 1) <= 10);
+    let failures = 0;
+    await Promise.all(
+      targets.map(async (x) => {
+        const br = x.group === "acoes" || x.group === "fii";
+        const session = x.group === "cripto" ? addDays(today, -1) : past ? (x.group === "stocks" ? lastUs : lastB3) : today;
+        const before = x.group === "cripto" ? session : prevTradingDay(session, x.group === "stocks" ? "us" : "b3");
+        const name = x.name && x.name.toUpperCase() !== x.symbol!.toUpperCase() && x.group !== "fii" ? x.name : null;
+        const query = br ? x.symbol! : x.group === "cripto" ? `${name ?? x.symbol} crypto` : `${x.symbol} ${name?.split(/[ ,]/)[0] ?? ""} stock`;
+        const news = await getTickerNews(query, br ? "pt" : "en").catch(() => {
+          failures++;
+          return [];
+        });
+        // Começa no fim do pregão anterior: notícia de depois do fechamento conta.
+        const found = pickReason(news, { symbol: x.symbol!, name, changePct: x.changePct!, sinceISO: `${before}T20:00:00Z`, sessionISO: `${session}T00:00:00Z` });
+        const fato = items.find((f) => f.tag === "Fato relevante" && f.symbol?.slice(0, 4) === x.symbol!.slice(0, 4) && f.href && (f.hour ?? "99") < "17:00"); // depois do fechamento não explica o pregão
+        const fromNews = found && { text: `${found.headline.title} (${found.headline.source})`, href: found.headline.url };
+        if (fromNews && found.strong) x.reason = fromNews;
+        else if (br && fato) x.reason = { text: `fato relevante ${fato.text.replace(/^.*publicou /, "")}`, href: fato.href! };
+        else if (fromNews && br) x.reason = fromNews;
+      })
+    );
+    if (failures > targets.length / 2 && !falhas.includes("Notícias por ativo")) falhas.push("Notícias por ativo");
+  };
+
   const hoje: BriefItem[] = [];
   const ultimo: BriefItem[] = [];
   const proximo: BriefItem[] = [];
@@ -164,6 +198,8 @@ export async function getDayBriefing(now = new Date()): Promise<DayBriefing> {
         tone: r.changePct < 0 ? "down" : "up",
         mine: isMine,
         href: link(group, r.symbol),
+        name: r.name,
+        changePct: r.changePct,
       });
     }
   };
@@ -232,6 +268,7 @@ export async function getDayBriefing(now = new Date()): Promise<DayBriefing> {
       tone: "neutral",
       mine: Boolean(own),
       href: f.url,
+      hour: f.dateTime.slice(11, 16),
     });
   }
 
@@ -285,6 +322,45 @@ export async function getDayBriefing(now = new Date()): Promise<DayBriefing> {
         href: link(group, symbol),
       });
     }
+  }
+
+  // Balanços que já saíram: resultado contra o esperado e reação da ação.
+  const reports = ([["stocks", earnUs, "us", usLive], ["acoes", earnB3, "b3", b3Live]] as const).flatMap(([group, rows, market, live]) => {
+    const tz = market === "us" ? "America/New_York" : TZ;
+    const current = live ? today : prevTradingDay(today, market); // sessão a que a cotação se refere
+    const last = prevTradingDay(today, market);
+    return (rows ?? []).flatMap((r) => {
+      if (!r.lastReport) return [];
+      const at = new Date(r.lastReport.reportedAt);
+      const reportDay = dayIn(tz, at);
+      const hour = Number(at.toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit" }).slice(0, 2));
+      // Saiu depois do fechamento (ou em dia sem pregão): a reação é no pregão seguinte.
+      const reaction = hour >= 16 || !isTradingDay(reportDay, market) ? nextTradingDay(reportDay, market) : reportDay;
+      if (reaction < last || at > now) return [];
+      return [{ group, report: r.lastReport, yahoo: r.symbol, symbol: r.symbol.replace(/\.SA$/, ""), reportDay, reaction, current }];
+    });
+  });
+  const reportQuotes = reports.length ? await getYahooQuotes(reports.map((r) => r.yahoo)).catch(() => ({}) as Record<string, never>) : {};
+  for (const r of reports) {
+    const { epsActual: eps, epsEstimate: est, revenue, currency } = r.report;
+    const money = currency === "BRL" ? "R$" : currency === "USD" ? "US$" : (currency ?? "");
+    const verdict = est === null ? "" : Math.abs(eps - est) <= Math.abs(est) * 0.01 ? "em linha" : eps > est ? "acima do esperado" : "abaixo do esperado";
+    const quote = r.reaction === r.current ? (reportQuotes as Record<string, { changePct: number }>)[r.yahoo] : undefined;
+    (r.reaction >= today || r.reportDay === today ? hoje : ultimo).push({
+      group: r.group,
+      tag: "Balanço saiu",
+      symbol: r.symbol,
+      text: [
+        `${br(r.reportDay)}: lucro por ação ${verdict || "divulgado"} (${money} ${formatNumber(eps)}${est === null ? "" : `, esperado ${formatNumber(est)}`})`,
+        revenue ? `receita ${formatCompact(revenue, money)}` : "",
+        quote ? `ação ${formatPct(quote.changePct)} no pregão` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      tone: !verdict || verdict === "em linha" ? "neutral" : eps > est! ? "up" : "down",
+      mine: mine[r.group].has(r.symbol),
+      href: link(r.group, r.symbol),
+    });
   }
 
   // ---- Unlocks de cripto --------------------------------------------------
@@ -352,11 +428,13 @@ export async function getDayBriefing(now = new Date()): Promise<DayBriefing> {
   const yearKey = (x: BriefItem) => (today.slice(5, 7) === "12" && dateKey(x).startsWith("01") ? "13" : "") + dateKey(x);
   semana.sort((a, b) => yearKey(a).localeCompare(yearKey(b)) || weight(a) - weight(b));
 
+  await Promise.all([explain(hoje, false), explain(ultimo, true)]);
+
   return { today, lastSession: lastB3, nextSession: nextB3, marketOpenToday: isTradingDay(today, "b3"), hoje, ultimo, proximo, semana, falhas };
 }
 
 const TAG_ORDER: Record<string, number> = {
-  "Sem pregão": 0, "Queda forte": 0, Juros: 0, Resultado: 1, Unlock: 1, Fed: 1, "Alto impacto": 1, "Data com": 2,
+  "Sem pregão": 0, "Queda forte": 0, Juros: 0, Resultado: 1, "Balanço saiu": 0.5, Unlock: 1, Fed: 1, "Alto impacto": 1, "Data com": 2,
   "Alta forte": 2, "Fato relevante": 3, Queda: 3, Alta: 4, Pagamento: 5, "Médio impacto": 6, Feriado: 7,
 };
 

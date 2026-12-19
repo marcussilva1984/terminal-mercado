@@ -158,6 +158,40 @@ export interface CalendarDates {
   symbol: string;
   nextEarningsDate: string | null;
   exDividendDate: string | null;
+  lastReport: EarningsReport | null;
+}
+
+export interface EarningsReport {
+  reportedAt: string; // ISO com horário
+  epsActual: number;
+  epsEstimate: number | null;
+  revenue: number | null; // na moeda do balanço
+  currency: string | null;
+}
+
+interface RawQuarter {
+  date?: string;
+  actual?: { raw?: number };
+  estimate?: { raw?: number };
+  reportedDate?: { raw?: number };
+}
+
+function parseLastReport(earnings: {
+  financialCurrency?: string;
+  earningsChart?: { quarterly?: RawQuarter[] };
+  financialsChart?: { quarterly?: { date?: string; revenue?: { raw?: number } }[] };
+} | undefined): EarningsReport | null {
+  const q = (earnings?.earningsChart?.quarterly ?? [])
+    .filter((x) => typeof x.actual?.raw === "number" && typeof x.reportedDate?.raw === "number")
+    .sort((a, b) => b.reportedDate!.raw! - a.reportedDate!.raw!)[0];
+  if (!q) return null;
+  return {
+    reportedAt: new Date(q.reportedDate!.raw! * 1000).toISOString(),
+    epsActual: q.actual!.raw!,
+    epsEstimate: q.estimate?.raw ?? null,
+    revenue: earnings?.financialsChart?.quarterly?.find((f) => f.date === q.date)?.revenue?.raw ?? null,
+    currency: earnings?.financialCurrency ?? null,
+  };
 }
 
 export async function getCalendarDates(symbols: string[]): Promise<CalendarDates[]> {
@@ -169,18 +203,20 @@ export async function getCalendarDates(symbols: string[]): Promise<CalendarDates
   const results = await Promise.all(
     symbols.map(async (symbol): Promise<CalendarDates | null> => {
       try {
-        const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=calendarEvents&crumb=${encodeURIComponent(crumb)}`;
+        const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=calendarEvents,earnings&crumb=${encodeURIComponent(crumb)}`;
         const res = await fetchWithTimeout(url, {
           headers: { "user-agent": BROWSER_USER_AGENT, cookie },
           next: { revalidate: 30 * 60 },
         });
         if (!res.ok) return null;
-        const events = (await res.json())?.quoteSummary?.result?.[0]?.calendarEvents;
+        const result = (await res.json())?.quoteSummary?.result?.[0];
+        const events = result?.calendarEvents;
         if (!events) return null;
         return {
           symbol,
           nextEarningsDate: toIso(events.earnings?.earningsDate?.[0]?.raw),
           exDividendDate: toIso(events.exDividendDate?.raw),
+          lastReport: parseLastReport(result.earnings),
         };
       } catch {
         return null;

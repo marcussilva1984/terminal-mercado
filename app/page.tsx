@@ -7,49 +7,38 @@ import { ZScoreHighlightList } from "@/components/ZScoreHighlightList";
 import { EconomicCalendar } from "@/components/EconomicCalendar";
 import { CopyResumoButton } from "@/components/CopyResumoButton";
 import { Headline } from "@/components/Headline";
-import { DailyHighlightsList } from "@/components/DailyHighlightsList";
 import { unstable_cache } from "next/cache";
-import { getNews } from "@/lib/sources/rss";
-import { isExtremeNews } from "@/lib/sentiment";
+import { getAllNewsWithCategory } from "@/lib/sources/rss";
+import { pickHeadline } from "@/lib/sentiment";
 import { getFlowHistory } from "@/lib/sources/b3Flow";
 import { buildFlowSegments } from "@/lib/semaphore";
 import { getZScoreHighlights } from "@/lib/zscoreService";
 import { getRealHighlightCards } from "@/lib/tickerService";
 import { getWeeklyCalendar, filterHighSignal, filterUpcoming } from "@/lib/sources/economicCalendar";
-import { buildDailyHighlights } from "@/lib/dailyHighlights";
-import { getFatosRelevantes } from "@/lib/sources/cvmFatosRelevantes";
-import { matchFatosRelevantes } from "@/lib/valuation";
 
 export const dynamic = "force-dynamic";
 
-const getCachedHomeNews = unstable_cache(() => getNews(undefined, 15), ["home-news"], { revalidate: 5 * 60 });
+const getCachedHomeNews = unstable_cache(
+  async () => (await getAllNewsWithCategory(500)).filter((n) => n.category !== "geral" && n.source !== "Seeking Alpha"),
+  ["home-news-v3"],
+  { revalidate: 5 * 60 }
+);
 const getCachedFlow = unstable_cache(() => getFlowHistory(), ["home-b3flow"], { revalidate: 10 * 60 });
 const getCachedCalendar = unstable_cache(() => getWeeklyCalendar(), ["home-calendar"], { revalidate: 60 * 60 });
-const getCachedFatos = unstable_cache(() => getFatosRelevantes(60), ["home-fatos-relevantes"], { revalidate: 10 * 60 });
 
 export default async function HomePage() {
-  const [news, flowResult, zScoreHighlights, highlightCards, calendarResult, fatos] = await Promise.all([
+  const [news, flowResult, zScoreHighlights, highlightCards, calendarResult] = await Promise.all([
     getCachedHomeNews(),
     getCachedFlow().catch(() => null),
     getZScoreHighlights().catch(() => null),
     getRealHighlightCards().catch(() => []),
     getCachedCalendar().catch(() => null),
-    getCachedFatos().catch(() => []),
   ]);
 
   const radarEvents = calendarResult ? filterUpcoming(filterHighSignal(calendarResult)).slice(0, 20) : null;
   const now = new Date().toISOString();
-  const headline = news.find((n) => isExtremeNews(n.title)) ?? null;
+  const headline = pickHeadline(news);
 
-  const todayISO = now.slice(0, 10);
-  const calendarToday = calendarResult ? filterHighSignal(calendarResult).filter((e) => e.date.slice(0, 10) === todayISO) : [];
-  const flowSegments = flowResult ? buildFlowSegments(flowResult) : null;
-  // Cruza os maiores movimentos do dia (z-score) com Fatos Relevantes (CVM,
-  // só B3) e manchetes de notícia que citam o símbolo — só aponta "motivo"
-  // quando existe uma correspondência real, nunca inventa causa a partir da
-  // variação de preço isolada.
-  const fatosMatches = zScoreHighlights ? matchFatosRelevantes(zScoreHighlights, fatos) : [];
-  const dailyHighlights = buildDailyHighlights(calendarToday, flowSegments, zScoreHighlights, fatosMatches, news);
 
   return (
     <div className="flex flex-col gap-6">
@@ -86,19 +75,6 @@ export default async function HomePage() {
       <Suspense fallback={<Panel title="Fique atento hoje"><p className="text-sm text-text-muted">Montando o briefing do dia...</p></Panel>}>
         <DayBriefing />
       </Suspense>
-
-      {dailyHighlights.length > 0 && (
-        <Panel title="Destaques do Dia" updatedAt={now} accent="lime">
-          <DailyHighlightsList items={dailyHighlights} />
-          <p className="mt-3 text-xs text-text-muted">
-            Baseado só na sua Watchlist, não no mercado inteiro — os "maiores movimentos" aqui são
-            os maiores dentro dos ativos que você cadastrou, não o ranking geral de Ações/FII/Cripto
-            (esses ficam nas abas dedicadas). "Possível motivo" só aparece quando bate um Fato
-            Relevante real da CVM ou uma notícia que cita o ticker no título — sem isso, não
-            arrisca inventar causa a partir da variação de preço sozinha.
-          </p>
-        </Panel>
-      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Fluxo B3" updatedAt={now} accent="cyan">

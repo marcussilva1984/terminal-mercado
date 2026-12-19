@@ -162,19 +162,19 @@ export async function getRealHighlightCards(): Promise<HighlightCard[]> {
   if (ibov) cards.push({ label: "Ibovespa", value: fmtHighlight(ibov.price, "Ibovespa"), changePct: ibov.changePct });
 
   const usdbrl = yahoo[HIGHLIGHT_SYMBOLS.usdbrl];
-  if (usdbrl) cards.push({ label: "USD/BRL", value: `R$ ${usdbrl.price.toFixed(3)}`, changePct: usdbrl.changePct });
+  if (usdbrl) cards.push({ label: "USD/BRL", value: `R$ ${usdbrl.price.toFixed(3).replace(".", ",")}`, changePct: usdbrl.changePct });
 
   const dxy = yahoo[HIGHLIGHT_SYMBOLS.dxy];
-  if (dxy) cards.push({ label: "DXY", value: dxy.price.toFixed(2), changePct: dxy.changePct });
+  if (dxy) cards.push({ label: "DXY", value: dxy.price.toFixed(2).replace(".", ","), changePct: dxy.changePct });
 
   const spFut = yahoo[HIGHLIGHT_SYMBOLS.spFut];
-  if (spFut) cards.push({ label: "S&P Fut.", value: spFut.price.toFixed(0), changePct: spFut.changePct });
+  if (spFut) cards.push({ label: "S&P Fut.", value: spFut.price.toLocaleString("pt-BR", { maximumFractionDigits: 0 }), changePct: spFut.changePct });
 
   const btc = coinData.find((c) => c.symbol.toLowerCase() === "btc");
   if (btc) cards.push({ label: "BTC", value: `US$ ${btc.current_price.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`, changePct: btc.price_change_percentage_24h ?? 0 });
 
   const wti = yahoo[HIGHLIGHT_SYMBOLS.wti];
-  if (wti) cards.push({ label: "WTI", value: `US$ ${wti.price.toFixed(2)}`, changePct: wti.changePct });
+  if (wti) cards.push({ label: "WTI", value: `US$ ${wti.price.toFixed(2).replace(".", ",")}`, changePct: wti.changePct });
 
   return cards;
 }

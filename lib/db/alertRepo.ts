@@ -95,6 +95,7 @@ export async function getRecentAlerts(
         gte(alertLog.triggeredAt, since),
         notInArray(alertLog.key, INTERNAL_KEYS),
         notLike(alertLog.key, "daily-summary:%"),
+        notLike(alertLog.key, "morning-briefing:%"),
         ...(opts?.excludeKinds ? [notInArray(alertLog.kind, opts.excludeKinds)] : [])
       )
     )
