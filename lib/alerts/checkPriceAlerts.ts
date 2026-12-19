@@ -16,7 +16,7 @@ export async function checkPriceAlerts(): Promise<string[]> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
   for (const alert of priceAlerts) {
-    const current = await getCurrentPrice(alert.symbol, alert.assetClass).catch(() => null);
+    const current = await getCurrentPrice(alert.symbol, alert.assetClass, alert.coinId).catch(() => null);
     if (!current) continue;
     const price = formatPrice(current.price, current.currency);
     const name = `${alert.label} (${alert.symbol})`;

@@ -64,6 +64,7 @@ export interface PriceAlertInput {
   direction: PriceAlertDirection;
   targetPrice: number;
   refPrice?: number | null;
+  coinId?: string | null;
 }
 
 export type PriceAlertDirection = "above" | "below" | "rise_pct" | "drop_pct" | "step";

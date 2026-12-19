@@ -61,6 +61,7 @@ export const priceAlerts = pgTable("price_alerts", {
   symbol: text("symbol").notNull(),
   assetClass: text("asset_class").notNull(), // 'b3' | 'cripto' | 'fii' | 'stocks'
   label: text("label").notNull(),
+  coinId: text("coin_id"), // id da CoinGecko (cripto): evita pegar outra moeda com o mesmo símbolo
   // 'above' | 'below' (preço fixo, dispara 1x) · 'rise_pct' | 'drop_pct' (variação
   // no dia em %, repete 1x por dia) · 'step' (a cada X de movimento a partir de refPrice)
   direction: text("direction").notNull(),

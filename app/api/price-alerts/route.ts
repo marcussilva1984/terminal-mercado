@@ -27,8 +27,9 @@ export async function POST(req: Request) {
   if (!(target > 0)) return NextResponse.json({ error: "valor inválido" }, { status: 400 });
   // "A cada X": precisa do preço de partida, senão não sabe de onde contar.
   let refPrice: number | null = null;
+  const needsPrice = dir === "step" || assetClass === "cripto";
+  const p = needsPrice ? await getCurrentPrice(sym, String(assetClass)).catch(() => null) : null;
   if (dir === "step") {
-    const p = await getCurrentPrice(sym, String(assetClass)).catch(() => null);
     if (!p) return NextResponse.json({ error: "não achei o preço atual desse ativo" }, { status: 400 });
     refPrice = p.price;
   }
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
     direction: dir,
     targetPrice: target,
     refPrice,
+    coinId: p?.coinId ?? null,
   });
   return NextResponse.json({ ok: true });
 }

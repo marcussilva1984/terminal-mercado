@@ -4,6 +4,7 @@ import { hasDatabase } from "@/lib/db/client";
 import { hasRecentAlert, logAlert } from "@/lib/db/alertRepo";
 import { getDayBriefing } from "@/lib/dayBriefing";
 import { buildBriefingMessage } from "@/lib/briefingTelegram";
+import { getPanorama } from "@/lib/panorama";
 import { hasTelegramConfig, sendTelegramMessage } from "@/lib/sources/telegram";
 import { isTradingDay } from "@/lib/tradingDays";
 
@@ -18,8 +19,8 @@ export async function GET(request: Request) {
   }
   if (!hasDatabase()) return NextResponse.json({ sent: false, reason: "sem banco" });
 
-  const briefing = await getDayBriefing();
-  const text = buildBriefingMessage(briefing);
+  const [briefing, panorama] = await Promise.all([getDayBriefing(), getPanorama().catch(() => [])]);
+  const text = buildBriefingMessage(briefing, panorama);
   if (new URL(request.url).searchParams.has("preview")) return NextResponse.json({ text, falhas: briefing.falhas });
 
   if (!isTradingDay(briefing.today, "b3") && !isTradingDay(briefing.today, "us")) {

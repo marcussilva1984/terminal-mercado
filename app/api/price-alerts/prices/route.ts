@@ -12,7 +12,7 @@ export async function GET() {
 
   const results = await Promise.all(
     alerts.map(async (a) => {
-      const p = await getCurrentPrice(a.symbol, a.assetClass).catch(() => null);
+      const p = await getCurrentPrice(a.symbol, a.assetClass, a.coinId).catch(() => null);
       return { id: a.id, price: p?.price ?? null, changePct: p?.changePct ?? null, currency: p?.currency ?? null };
     })
   );

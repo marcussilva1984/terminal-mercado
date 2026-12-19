@@ -6,6 +6,10 @@ export function formatNumber(value: number, digits = 2): string {
 }
 
 export function formatPrice(value: number, currency?: string): string {
+  // Cripto de centavos: com 2 casas, 0,0171 viraria "0,02".
+  if (currency === "USD" && value !== 0 && Math.abs(value) < 1) {
+    return `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`;
+  }
   if (currency === "USD") return `US$ ${formatNumber(value)}`;
   if (currency === "BRL") return `R$ ${formatNumber(value)}`;
   return formatNumber(value, value < 10 ? 4 : 2);

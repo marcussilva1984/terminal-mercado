@@ -50,8 +50,12 @@ export async function getCoinMarketBySymbolFallback(symbol: string): Promise<Coi
   exactMatches.sort((a, b) => (a.market_cap_rank ?? Infinity) - (b.market_cap_rank ?? Infinity));
   const coinId = exactMatches[0].id;
 
+  return getCoinMarketById(coinId);
+}
+
+export async function getCoinMarketById(coinId: string): Promise<CoinMarket | null> {
   const marketRes = await fetchWithTimeout(
-    `${COINGECKO_BASE}/coins/markets?vs_currency=usd&ids=${coinId}&price_change_percentage=24h`,
+    `${COINGECKO_BASE}/coins/markets?vs_currency=usd&ids=${encodeURIComponent(coinId)}&price_change_percentage=24h`,
     { next: { revalidate: 60 }, headers: { accept: "application/json" } });
   if (!marketRes.ok) return null;
 

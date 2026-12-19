@@ -24,8 +24,9 @@ function section(title: string, items: BriefItem[], perGroup: number): string[] 
   return lines.length ? [`\n<b>${title}</b>`, ...lines] : [];
 }
 
-export function buildBriefingMessage(b: DayBriefing): string | null {
+export function buildBriefingMessage(b: DayBriefing, panorama: string[] = []): string | null {
   const body = [
+    ...(panorama.length ? ["", ...panorama.map(escapeHtml)] : []),
     ...section("Fique atento hoje", b.hoje, 6),
     ...section(`Último pregão (${br(b.lastSession)})`, b.ultimo, 5),
     ...section(`Próximo pregão (${br(b.nextSession)})`, b.proximo, 4),
