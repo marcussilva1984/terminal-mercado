@@ -35,14 +35,6 @@ export default async function ForexPage() {
         <h1 className="text-xl font-semibold text-text">Forex</h1>
         <p className="mt-1 text-sm text-text-muted">
           Dados reais via Yahoo Finance (sem chave de API).{" "}
-          <Link href="/forex/carteira" className="text-gold-bright hover:underline">
-            → Minha Carteira Forex (corretoras)
-          </Link>
-          {" · "}
-          <Link href="/forex/ideias" className="text-gold-bright hover:underline">
-            → Ideias de Trading
-          </Link>
-          {" · "}
           <Link href="/macro" className="text-gold-bright hover:underline">
             → Juros, bancos centrais e calendário (Macro)
           </Link>

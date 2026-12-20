@@ -16,8 +16,6 @@ const TABS = [
   { href: "/stocks", label: "Stocks (EUA)" },
   { href: "/macro", label: "Macro" },
   { href: "/forex", label: "Forex", matchPrefix: ["/forex"] },
-  { href: "/forex/carteira", label: "Carteira Forex" },
-  { href: "/forex/ideias", label: "Ideias Forex", matchPrefix: ["/forex/ideias"] },
   { href: "/fii", label: "FII" },
   {
     href: "/ticker/PETR4?class=b3",
@@ -35,7 +33,7 @@ export function TabNav() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLAnchorElement>(null);
 
-  // Com 13 abas + busca, a barra estoura a largura da tela em mobile e vira
+  // Com 10 abas + busca, a barra estoura a largura da tela em mobile e vira
   // scroll horizontal — sem pista visual disso, dá a impressão de que a aba
   // que você quer (ex.: Watchlist, Alertas) simplesmente não existe/não
   // clica. Rola a aba ativa pro centro ao trocar de página, pelo menos
